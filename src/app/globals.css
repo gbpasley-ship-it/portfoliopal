@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/*
+ * Perch design tokens. Dark, calm, Robinhood-adjacent. Green = up, red = down,
+ * green is also the brand accent. Tokens are exposed as CSS variables (via
+ * @theme) so both Tailwind utilities (bg-surface, text-up, ...) and inline
+ * styles (var(--color-up)) can use them.
+ */
+@theme {
+  --color-bg: #0a0b0d;
+  --color-surface: #131519;
+  --color-surface-2: #191c21;
+  --color-elevated: #20242b;
+  --color-border: #262b33;
+  --color-border-soft: #1e2228;
+  --color-text: #e8eaed;
+  --color-muted: #9aa3ad;
+  --color-faint: #6b727c;
+
+  --color-up: #00c805;
+  --color-up-soft: rgba(0, 200, 5, 0.14);
+  --color-down: #ff5a5f;
+  --color-down-soft: rgba(255, 90, 95, 0.14);
+
+  --color-brand: #00c805;
+  --color-brand-ink: #04150a;
+
+  --color-warn: #ffb020;
+  --color-warn-soft: rgba(255, 176, 32, 0.14);
+
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tabular figures for anything numeric so columns line up. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Thin, unobtrusive scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
+}
+
+@keyframes perch-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-in {
+  animation: perch-fade-in 0.25s ease-out both;
+}

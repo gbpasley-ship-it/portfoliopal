@@ -1,0 +1,34 @@
+import type {
+  Candle,
+  CompanyProfile,
+  NewsArticle,
+  Quote,
+  RangeKey,
+  SymbolInfo,
+} from "./types";
+
+/**
+ * The single seam between Perch and any market-data vendor.
+ *
+ * RULE (see CLAUDE.md): nothing outside `src/lib/market/**` may call a data
+ * vendor (Finnhub, Twelve Data, etc.) directly. Everything goes through this
+ * interface. This is the insurance against a repeat of the IEX Cloud shutdown —
+ * swapping vendors means writing one new implementation of this interface, and
+ * nothing else changes.
+ */
+export interface MarketDataProvider {
+  /** stable id, e.g. "mock", "finnhub", "twelvedata" */
+  readonly id: string;
+  /** true when price data (quotes/candles) comes from a live vendor */
+  readonly isLive: boolean;
+  /** true when news comes from a live vendor (can differ from isLive) */
+  readonly newsLive: boolean;
+
+  getQuotes(symbols: string[]): Promise<Record<string, Quote>>;
+  /** Batched: real vendors are rate-limited, so candles are fetched per request, not per symbol. */
+  getCandles(symbols: string[], range: RangeKey): Promise<Record<string, Candle[]>>;
+  getCompanyNews(symbol: string, opts?: { limit?: number }): Promise<NewsArticle[]>;
+  getMarketNews(opts?: { limit?: number }): Promise<NewsArticle[]>;
+  searchSymbols(query: string): Promise<SymbolInfo[]>;
+  getProfile(symbol: string): Promise<CompanyProfile | null>;
+}

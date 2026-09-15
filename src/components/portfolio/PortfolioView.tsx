@@ -1,0 +1,219 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { usePortfolio } from "@/hooks/usePortfolio";
+import { useJson } from "@/hooks/useJson";
+import type { CandlesResponse, ProfilesResponse, QuotesResponse } from "@/lib/api-types";
+import type { CompanyProfile } from "@/lib/market/types";
+import type { RangeKey } from "@/lib/market/types";
+import { RANGE_CHANGE_LABEL } from "@/lib/market/ranges";
+import {
+  aggregatePositions,
+  portfolioSeries,
+  sharesBySymbol,
+  summarize,
+  uniqueSymbols,
+  windowReturn,
+} from "@/lib/portfolio/math";
+import { insightEngine } from "@/lib/insights/engine";
+import { formatCurrency } from "@/lib/format";
+import { PerformanceChart } from "@/components/PerformanceChart";
+import { TimeframeTabs } from "@/components/TimeframeTabs";
+import { HoldingsTable } from "./HoldingsTable";
+import { AddHoldingDialog } from "./AddHoldingDialog";
+import { ManageHoldingsDialog } from "./ManageHoldingsDialog";
+import { EmptyState } from "./EmptyState";
+import { InsightsPanel } from "@/components/insights/InsightsPanel";
+import { Delta } from "@/components/ui/Delta";
+
+export function PortfolioView() {
+  const { holdings, ready, addHolding, updateHolding, removeHolding, loadSample, clearAll } =
+    usePortfolio();
+  const [range, setRange] = useState<RangeKey>("1D");
+  const [scrub, setScrub] = useState<number | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [now] = useState(() => Date.now());
+
+  const symbols = useMemo(() => uniqueSymbols(holdings).sort(), [holdings]);
+  const symbolQuery = symbols.join(",");
+
+  const quotesState = useJson<QuotesResponse>(
+    symbols.length ? `/api/quote?symbols=${symbolQuery}` : null,
+    { refreshMs: 20000 },
+  );
+  const candlesState = useJson<CandlesResponse>(
+    symbols.length ? `/api/candles?symbols=${symbolQuery}&range=${range}` : null,
+    { refreshMs: 60000 },
+  );
+  const profilesState = useJson<ProfilesResponse>(
+    symbols.length ? `/api/profile?symbols=${symbolQuery}` : null,
+  );
+
+  const quotes = useMemo(() => quotesState.data?.quotes ?? {}, [quotesState.data]);
+  const candles = useMemo(() => candlesState.data?.candles ?? {}, [candlesState.data]);
+  const profiles: Record<string, CompanyProfile | null> = useMemo(
+    () => profilesState.data?.profiles ?? {},
+    [profilesState.data],
+  );
+
+  const names = useMemo(() => {
+    const out: Record<string, string> = {};
+    // Prefer the name that comes with the quote (no extra request); fall back
+    // to the profile endpoint.
+    for (const [sym, q] of Object.entries(quotes)) if (q?.name) out[sym] = q.name;
+    for (const [sym, prof] of Object.entries(profiles)) if (!out[sym] && prof?.name) out[sym] = prof.name;
+    return out;
+  }, [quotes, profiles]);
+
+  const positions = useMemo(
+    () => aggregatePositions(holdings, quotes, names),
+    [holdings, quotes, names],
+  );
+  const summary = useMemo(() => summarize(positions), [positions]);
+  const series = useMemo(
+    () => portfolioSeries(sharesBySymbol(holdings), candles),
+    [holdings, candles],
+  );
+  const windowRet = useMemo(() => windowReturn(series), [series]);
+
+  const insights = useMemo(
+    () =>
+      insightEngine.generate({
+        positions,
+        summary,
+        profiles,
+        now,
+      }),
+    [positions, summary, profiles, now],
+  );
+
+  if (!ready) {
+    return <ViewSkeleton />;
+  }
+
+  if (holdings.length === 0) {
+    return (
+      <div className="mx-auto w-full max-w-6xl px-4 py-10">
+        <EmptyState onAdd={() => setDialogOpen(true)} onLoadSample={loadSample} />
+        <AddHoldingDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addHolding} />
+      </div>
+    );
+  }
+
+  const hasQuotes = quotesState.data != null;
+  const baseValue = series.length ? series[0].value : summary.marketValue;
+  const shownValue =
+    scrub !== null && series[scrub] ? series[scrub].value : summary.marketValue;
+  const shownChange = shownValue - baseValue;
+  const shownPct = baseValue ? shownChange / baseValue : 0;
+
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-6">
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        {/* Left: value, chart, holdings */}
+        <div className="min-w-0">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm text-[color:var(--color-muted)]">Portfolio value</p>
+              <div className="mt-1 flex items-end gap-3">
+                <span className="tnum text-4xl font-semibold tracking-tight text-[color:var(--color-text)]">
+                  {hasQuotes ? formatCurrency(shownValue) : "—"}
+                </span>
+              </div>
+              <div className="mt-1 flex items-center gap-2 text-sm">
+                <Delta value={shownChange} pct={shownPct} />
+                <span className="text-[color:var(--color-faint)]">
+                  {scrub !== null ? "at cursor" : RANGE_CHANGE_LABEL[range]}
+                </span>
+              </div>
+            </div>
+            <button
+              onClick={() => setDialogOpen(true)}
+              className="rounded-lg bg-[color:var(--color-brand)] px-4 py-2 text-sm font-semibold text-[color:var(--color-brand-ink)] hover:opacity-90"
+            >
+              + Add
+            </button>
+          </div>
+
+          <div className="mt-4">
+            <PerformanceChart
+              points={series}
+              positive={windowRet.change >= 0}
+              onScrub={setScrub}
+            />
+          </div>
+          <div className="mt-3">
+            <TimeframeTabs value={range} onChange={setRange} />
+          </div>
+
+          <div className="mt-6 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-[color:var(--color-text)]">
+              Holdings <span className="text-[color:var(--color-faint)]">({positions.length})</span>
+            </h2>
+            <div className="flex items-center gap-3">
+              <SummaryPills pl={summary.unrealizedPL} plPct={summary.unrealizedPLPct} />
+              <button
+                onClick={() => setManageOpen(true)}
+                className="rounded-lg border border-[color:var(--color-border)] px-3 py-1.5 text-sm font-medium text-[color:var(--color-text)] hover:bg-[color:var(--color-surface-2)]"
+              >
+                Manage
+              </button>
+            </div>
+          </div>
+          <div className="mt-3">
+            <HoldingsTable
+              positions={positions}
+              candles={candles}
+              onRemoveSymbol={(sym) =>
+                holdings.filter((h) => h.symbol.toUpperCase() === sym).forEach((h) => removeHolding(h.id))
+              }
+            />
+          </div>
+
+          <div className="mt-4 flex items-center gap-3 text-xs text-[color:var(--color-faint)]">
+            <button onClick={() => setManageOpen(true)} className="hover:text-[color:var(--color-text)]">
+              Manage holdings
+            </button>
+            {quotesState.error && <span className="text-[color:var(--color-down)]">Data error: {quotesState.error}</span>}
+          </div>
+        </div>
+
+        {/* Right: insights */}
+        <div className="lg:sticky lg:top-20 lg:self-start">
+          <InsightsPanel insights={insights} />
+        </div>
+      </div>
+
+      <AddHoldingDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addHolding} />
+      <ManageHoldingsDialog
+        open={manageOpen}
+        onClose={() => setManageOpen(false)}
+        holdings={holdings}
+        onAdd={() => setDialogOpen(true)}
+        onUpdate={updateHolding}
+        onRemove={removeHolding}
+        onClearAll={clearAll}
+      />
+    </div>
+  );
+}
+
+function SummaryPills({ pl, plPct }: { pl: number; plPct: number }) {
+  return (
+    <div className="flex items-center gap-4 text-xs">
+      <span className="text-[color:var(--color-faint)]">Total return</span>
+      <Delta value={pl} pct={plPct} className="text-sm" />
+    </div>
+  );
+}
+
+function ViewSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-6">
+      <div className="h-10 w-48 animate-pulse rounded bg-[color:var(--color-surface)]" />
+      <div className="mt-4 h-72 animate-pulse rounded-2xl bg-[color:var(--color-surface)]" />
+      <div className="mt-6 h-64 animate-pulse rounded-2xl bg-[color:var(--color-surface)]" />
+    </div>
+  );
+}

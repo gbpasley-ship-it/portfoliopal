@@ -1,0 +1,45 @@
+import type {
+  Candle,
+  CompanyProfile,
+  NewsArticle,
+  Quote,
+  RangeKey,
+  SymbolInfo,
+} from "./market/types";
+
+/** Shapes returned by the /api routes. Client-safe (no server-only imports). */
+
+export interface QuotesResponse {
+  quotes: Record<string, Quote>;
+  live: boolean;
+  provider: string;
+  error?: string;
+}
+
+export interface CandlesResponse {
+  range: RangeKey;
+  candles: Record<string, Candle[]>;
+  live: boolean;
+  error?: string;
+}
+
+export interface NewsResponse {
+  articles: NewsArticle[];
+  live: boolean;
+}
+
+export interface ProfilesResponse {
+  profiles: Record<string, CompanyProfile | null>;
+  live: boolean;
+}
+
+export interface SearchResponse {
+  results: SymbolInfo[];
+}
+
+export interface StatusResponse {
+  provider: string;
+  pricesLive: boolean;
+  newsLive: boolean;
+  demo: boolean;
+}
