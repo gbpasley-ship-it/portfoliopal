@@ -8,6 +8,7 @@ import { DemoBadge } from "@/components/ui/DemoBadge";
 const NAV = [
   { href: "/", label: "Portfolio" },
   { href: "/news", label: "News" },
+  { href: "/learn", label: "Learn" },
 ];
 
 export function AppHeader() {

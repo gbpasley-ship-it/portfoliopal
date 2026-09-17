@@ -19,9 +19,20 @@ const SENTIMENT_LABEL: Record<NewsSentiment, string> = {
 
 export function NewsCard({ article }: { article: NewsArticle }) {
   const { explainArticle } = useAssistant();
+  const micro = Boolean(article.symbol);
   return (
     <article className="rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4 transition-colors hover:border-[color:var(--color-elevated)]">
       <div className="mb-1.5 flex items-center gap-2 text-xs text-[color:var(--color-faint)]">
+        <span
+          title={micro ? "Micro — news about a specific company you can own" : "Macro — market- or economy-wide news"}
+          className={
+            micro
+              ? "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide border border-[color:var(--color-brand)]/40 text-[color:var(--color-brand)]"
+              : "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide border border-[color:var(--color-border)] text-[color:var(--color-muted)]"
+          }
+        >
+          {micro ? "Micro" : "Macro"}
+        </span>
         <span
           className="h-2 w-2 shrink-0 rounded-full"
           style={{ background: SENTIMENT_COLOR[article.sentiment] }}
