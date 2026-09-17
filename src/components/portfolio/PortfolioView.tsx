@@ -24,6 +24,7 @@ import { AddHoldingDialog } from "./AddHoldingDialog";
 import { ManageHoldingsDialog } from "./ManageHoldingsDialog";
 import { EmptyState } from "./EmptyState";
 import { InsightsPanel } from "@/components/insights/InsightsPanel";
+import { MarketSnapshot } from "@/components/news/MarketSnapshot";
 import { Delta } from "@/components/ui/Delta";
 
 export function PortfolioView() {
@@ -179,9 +180,10 @@ export function PortfolioView() {
           </div>
         </div>
 
-        {/* Right: insights */}
-        <div className="lg:sticky lg:top-20 lg:self-start">
+        {/* Right: insights + macro news */}
+        <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
           <InsightsPanel insights={insights} />
+          <MarketSnapshot />
         </div>
       </div>
 

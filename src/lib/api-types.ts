@@ -42,4 +42,11 @@ export interface StatusResponse {
   pricesLive: boolean;
   newsLive: boolean;
   demo: boolean;
+  assistantConfigured: boolean;
+}
+
+export interface AssistantResponse {
+  reply?: string;
+  error?: string;
+  configured?: boolean;
 }

@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { NewsArticle, NewsSentiment } from "@/lib/market/types";
 import { formatRelativeTime } from "@/lib/format";
+import { useAssistant } from "@/components/assistant/AssistantProvider";
 
 const SENTIMENT_COLOR: Record<NewsSentiment, string> = {
   positive: "var(--color-up)",
@@ -15,6 +18,7 @@ const SENTIMENT_LABEL: Record<NewsSentiment, string> = {
 };
 
 export function NewsCard({ article }: { article: NewsArticle }) {
+  const { explainArticle } = useAssistant();
   return (
     <article className="rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4 transition-colors hover:border-[color:var(--color-elevated)]">
       <div className="mb-1.5 flex items-center gap-2 text-xs text-[color:var(--color-faint)]">
@@ -46,6 +50,26 @@ export function NewsCard({ article }: { article: NewsArticle }) {
       <p className="mt-1 text-[13px] leading-relaxed text-[color:var(--color-muted)]">
         {article.summary}
       </p>
+      <button
+        onClick={() =>
+          explainArticle({
+            headline: article.headline,
+            summary: article.summary,
+            source: article.source,
+            symbol: article.symbol,
+            sentiment: article.sentiment,
+          })
+        }
+        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-border)] px-2.5 py-1.5 text-xs font-medium text-[color:var(--color-brand)] transition-colors hover:bg-[color:var(--color-surface-2)]"
+      >
+        <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
+          <path
+            d="M12 3l1.8 4.9L18.7 9l-4.9 1.8L12 15l-1.8-4.2L5.3 9l4.9-1.1L12 3z"
+            fill="currentColor"
+          />
+        </svg>
+        Explain in plain English
+      </button>
     </article>
   );
 }

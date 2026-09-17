@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AppHeader } from "@/components/AppHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { AssistantProvider } from "@/components/assistant/AssistantProvider";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -21,9 +22,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[color:var(--color-bg)] text-[color:var(--color-text)]">
-        <AppHeader />
-        <main className="flex-1 w-full">{children}</main>
-        <SiteFooter />
+        <AssistantProvider>
+          <AppHeader />
+          <main className="flex-1 w-full">{children}</main>
+          <SiteFooter />
+        </AssistantProvider>
       </body>
     </html>
   );

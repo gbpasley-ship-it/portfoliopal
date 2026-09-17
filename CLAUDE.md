@@ -32,6 +32,9 @@ src/lib/market/         Market data. THE VENDOR SEAM.
   index.ts              getProvider() factory — the ONLY place a vendor is chosen
   mock/                 MockProvider: deterministic demo prices/candles/news
   twelvedata/           TwelveDataProvider: LIVE quotes + candles (news still mock)
+src/lib/assistant/      AI assistant seam. getAssistant() picks Claude vs Null.
+  claude-assistant.ts   Claude-backed ("Ask Perch" + "Explain in plain English")
+  prompt.ts             System prompt: plain-English, educational, NOT advice
 src/lib/portfolio/      Pure portfolio math (cost basis, P&L, weights, series)
   math.ts               ← unit-tested; keep it pure (no IO, no globals)
   storage.ts            localStorage persistence (client only)
@@ -73,10 +76,23 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
 - Live/demo state is runtime, exposed via `/api/status`; UI reads it through
   `useStatus()` (client) and `getProvider()` (server, in the footer).
 
+## AI assistant
+
+- **"Ask Perch" chat pop-up** (global, `AssistantProvider` in the layout) + an
+  **"Explain in plain English"** button on every news item. Both call
+  `POST /api/assistant`, which runs `getAssistant()` (Claude if
+  `ANTHROPIC_API_KEY` is set, else `NullAssistant` → "not turned on" state).
+- Model defaults to **`claude-haiku-4-5`** (override with `PERCH_ASSISTANT_MODEL`).
+- Same rules as everywhere: **educational, never advice** (the system prompt in
+  `prompt.ts` forbids buy/sell/hold calls and price predictions). It receives a
+  compact holdings summary for context — the one place portfolio data leaves the
+  browser; the widget footer says so.
+- The public endpoint is **rate-limited** (`rate-limit.ts`, best-effort in-memory).
+
 ## Next
 
-1. Add a news/earnings vendor (Finnhub free: `/company-news`, `/news`,
-   `/calendar/earnings`) as another `MarketDataProvider`, composed in
-   `getProvider()`. Flip `newsLive` true; earnings insights return in live mode.
+1. Add a news/earnings vendor (Finnhub free) behind `MarketDataProvider`; flip
+   `newsLive` true so earnings insights + real headlines return in live mode.
 2. Swap the rule-based insight engine for a Claude-backed one behind
-   `InsightEngine`.
+   `InsightEngine` (reuse the assistant seam).
+3. Consider streaming the assistant responses for a snappier feel.

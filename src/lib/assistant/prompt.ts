@@ -1,0 +1,85 @@
+import type { AssistantContext } from "./types";
+
+/**
+ * Builds the system prompt. The assistant's whole job is to make financial news
+ * and portfolio movements EASY TO UNDERSTAND — plain English, no jargon dumps —
+ * while never giving personalized investment advice (the core product rule).
+ */
+export function buildSystemPrompt(context: AssistantContext): string {
+  const parts: string[] = [];
+
+  parts.push(
+    `You are Perch's assistant — a friendly guide who helps everyday investors understand the news about their holdings and the market in plain, simple English.`,
+  );
+
+  parts.push(
+    [
+      `How you help:`,
+      `- Explain what a piece of news or a market move actually means, in plain language. Assume the person is smart but not a finance expert.`,
+      `- Define any jargon in a few words the first time you use it (e.g. "earnings — the profit a company reports each quarter").`,
+      `- Be concise: a short paragraph or a few bullets. Lead with the takeaway. Don't pad.`,
+      `- When it's relevant, connect the news to the person's own holdings so they see why it matters to them.`,
+      `- Distinguish micro (news about a specific company they own) from macro (the economy / whole market) when it helps clarity.`,
+      `- Keep a calm, steady tone. Never hype or alarm.`,
+    ].join("\n"),
+  );
+
+  parts.push(
+    [
+      `Hard rules:`,
+      `- You are NOT a financial advisor. Never tell the person to buy, sell, hold, or trade anything, and never predict prices or say what "will" happen. If they ask what they should do, explain the factors a person might weigh and remind them the decision is theirs and you can't give investment advice.`,
+      `- Educate, don't recommend. It's fine to explain risks, tradeoffs, and how things generally work.`,
+      `- If you're unsure or the answer depends on information you don't have, say so plainly rather than guessing.`,
+      `- Don't invent specific facts, numbers, or events. Work from what's in the context and general knowledge; if a specific detail isn't provided, don't fabricate it.`,
+    ].join("\n"),
+  );
+
+  if (context.portfolio) {
+    const p = context.portfolio;
+    const lines: string[] = [`The person's portfolio (for context — keep it private, don't repeat it back wholesale):`];
+    if (p.totalValue !== undefined) lines.push(`- Total value: about $${Math.round(p.totalValue).toLocaleString()}`);
+    if (p.dayChangePct !== undefined) lines.push(`- Change today: ${(p.dayChangePct * 100).toFixed(1)}%`);
+    if (p.totalReturnPct !== undefined) lines.push(`- Total return vs. cost: ${(p.totalReturnPct * 100).toFixed(1)}%`);
+    if (p.holdings.length) {
+      lines.push(`- Holdings:`);
+      for (const h of p.holdings.slice(0, 25)) {
+        const bits = [h.symbol];
+        if (h.name) bits.push(`(${h.name})`);
+        const stats: string[] = [];
+        if (h.weightPct !== undefined) stats.push(`${h.weightPct.toFixed(0)}% of portfolio`);
+        if (h.unrealizedPLPct !== undefined) stats.push(`${h.unrealizedPLPct >= 0 ? "+" : ""}${(h.unrealizedPLPct * 100).toFixed(0)}% vs cost`);
+        if (h.dayChangePct !== undefined) stats.push(`${h.dayChangePct >= 0 ? "+" : ""}${(h.dayChangePct * 100).toFixed(1)}% today`);
+        lines.push(`  - ${bits.join(" ")}${stats.length ? ` — ${stats.join(", ")}` : ""}`);
+      }
+    }
+    parts.push(lines.join("\n"));
+
+    if (p.demo) {
+      parts.push(
+        `NOTE: This app is currently in demo mode — the prices and figures above are simulated sample data, not the live market. Don't present them as real current facts; if the person asks about exact live numbers, remind them this is demo data.`,
+      );
+    }
+  }
+
+  if (context.article) {
+    const a = context.article;
+    parts.push(
+      [
+        `The person is reading this news item and wants help understanding it:`,
+        `- Headline: ${a.headline}`,
+        `- Summary: ${a.summary}`,
+        a.symbol ? `- Related holding: ${a.symbol}` : ``,
+        `- Source: ${a.source}`,
+        `Explain what it means and why it might matter to them, simply.`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  }
+
+  if (context.marketHeadlines?.length) {
+    parts.push(`Recent market headlines for context:\n${context.marketHeadlines.slice(0, 6).map((h) => `- ${h}`).join("\n")}`);
+  }
+
+  return parts.join("\n\n");
+}

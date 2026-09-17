@@ -14,7 +14,13 @@ function loadStatus(): Promise<StatusResponse> {
   if (!cache) {
     cache = fetch("/api/status")
       .then((r) => r.json() as Promise<StatusResponse>)
-      .catch(() => ({ provider: "unknown", pricesLive: false, newsLive: false, demo: true }));
+      .catch(() => ({
+        provider: "unknown",
+        pricesLive: false,
+        newsLive: false,
+        demo: true,
+        assistantConfigured: false,
+      }));
   }
   return cache;
 }

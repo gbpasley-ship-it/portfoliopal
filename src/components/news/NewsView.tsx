@@ -26,7 +26,9 @@ export function NewsView() {
         <div>
           <h1 className="text-xl font-semibold text-[color:var(--color-text)]">News</h1>
           <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-            Headlines for your holdings and the broader market.
+            Plain-English news about your companies and the market as a whole. Tap{" "}
+            <span className="font-medium text-[color:var(--color-brand)]">Explain in plain English</span>{" "}
+            on any story to have the assistant break it down.
           </p>
         </div>
         <DemoBadge />
@@ -34,9 +36,14 @@ export function NewsView() {
 
       {ready && symbols.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-3 text-sm font-semibold text-[color:var(--color-text)]">
-            Your holdings
-          </h2>
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold text-[color:var(--color-text)]">
+              Your holdings <span className="font-normal text-[color:var(--color-faint)]">· micro</span>
+            </h2>
+            <p className="text-xs text-[color:var(--color-muted)]">
+              News about the specific companies you own.
+            </p>
+          </div>
           <NewsList
             articles={holdingsState.data?.articles}
             loading={holdingsState.loading}
@@ -46,7 +53,15 @@ export function NewsView() {
       )}
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold text-[color:var(--color-text)]">Markets</h2>
+        <div className="mb-3">
+          <h2 className="text-sm font-semibold text-[color:var(--color-text)]">
+            The market &amp; economy{" "}
+            <span className="font-normal text-[color:var(--color-faint)]">· macro</span>
+          </h2>
+          <p className="text-xs text-[color:var(--color-muted)]">
+            The big-picture forces — rates, inflation, the overall market — that move everything.
+          </p>
+        </div>
         <NewsList articles={marketState.data?.articles} loading={marketState.loading} />
       </section>
     </div>
