@@ -68,11 +68,16 @@ describe("aggregatePositions", () => {
     expect(total).toBeCloseTo(1, 10);
   });
 
-  it("handles a missing quote without throwing", () => {
+  it("marks a missing quote as unknown (NaN), not a $0 / -100% loss", () => {
     const positions = aggregatePositions(holdings, { AAPL: quotes.AAPL });
     const msft = positions.find((p) => p.symbol === "MSFT")!;
-    expect(msft.price).toBe(0);
-    expect(msft.marketValue).toBe(0);
+    expect(Number.isNaN(msft.price)).toBe(true);
+    expect(Number.isNaN(msft.marketValue)).toBe(true);
+    expect(Number.isNaN(msft.unrealizedPL)).toBe(true);
+    expect(Number.isNaN(msft.unrealizedPLPct)).toBe(true);
+    // the priced holding is still computed normally
+    const aapl = positions.find((p) => p.symbol === "AAPL")!;
+    expect(aapl.marketValue).toBe(2600);
   });
 });
 

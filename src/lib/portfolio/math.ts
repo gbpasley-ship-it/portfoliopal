@@ -36,10 +36,13 @@ export function aggregatePositions(
   const positions: Position[] = [];
   for (const [symbol, { shares, cost }] of bySymbol) {
     const quote = quotes[symbol];
-    const price = quote?.price ?? 0;
-    const marketValue = price * shares;
-    const unrealizedPL = marketValue - cost;
-    const dayChange = (quote?.dayChange ?? 0) * shares;
+    // No usable quote → price is UNKNOWN (NaN), not zero. Treating a missing
+    // price as $0 would render a real holding as "down 100%", which is wrong.
+    const priced = quote != null && Number.isFinite(quote.price);
+    const price = priced ? quote!.price : NaN;
+    const marketValue = priced ? price * shares : NaN;
+    const unrealizedPL = priced ? marketValue - cost : NaN;
+    const dayChange = priced ? (quote!.dayChange ?? 0) * shares : NaN;
     positions.push({
       symbol,
       name: names[symbol],
@@ -49,9 +52,9 @@ export function aggregatePositions(
       price,
       marketValue,
       unrealizedPL,
-      unrealizedPLPct: cost ? unrealizedPL / cost : 0,
+      unrealizedPLPct: priced && cost ? unrealizedPL / cost : NaN,
       dayChange,
-      dayChangePct: quote?.dayChangePct ?? 0,
+      dayChangePct: priced ? (quote!.dayChangePct ?? 0) : NaN,
       weight: 0,
     });
   }

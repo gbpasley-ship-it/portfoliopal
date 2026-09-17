@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import { useJson } from "@/hooks/useJson";
+import { useDebounce } from "@/hooks/useDebounce";
 import type { CandlesResponse, ProfilesResponse, QuotesResponse } from "@/lib/api-types";
 import type { CompanyProfile } from "@/lib/market/types";
 import type { RangeKey } from "@/lib/market/types";
@@ -41,10 +42,17 @@ export function PortfolioView() {
 
   const quotesState = useJson<QuotesResponse>(
     symbols.length ? `/api/quote?symbols=${symbolQuery}` : null,
-    { refreshMs: 20000 },
+    { refreshMs: 60000 },
   );
+  const quotesReady = quotesState.data != null;
+  // Debounce range so clicking through timeframes doesn't fire a fetch per click.
+  const debouncedRange = useDebounce(range, 350);
+  // Fetch candles only AFTER quotes have loaded, so on a cold start quotes get
+  // first claim on the rate-limit budget (prices matter more than the chart).
   const candlesState = useJson<CandlesResponse>(
-    symbols.length ? `/api/candles?symbols=${symbolQuery}&range=${range}` : null,
+    symbols.length && quotesReady
+      ? `/api/candles?symbols=${symbolQuery}&range=${debouncedRange}`
+      : null,
     { refreshMs: 60000 },
   );
   const profilesState = useJson<ProfilesResponse>(
@@ -128,6 +136,13 @@ export function PortfolioView() {
                   {scrub !== null ? "at cursor" : RANGE_CHANGE_LABEL[range]}
                 </span>
               </div>
+              {!hasQuotes && symbols.length > 0 && (
+                <p className="mt-1 text-xs text-[color:var(--color-muted)]">
+                  {quotesState.error
+                    ? "Live prices are catching up (free-tier rate limit) — retrying…"
+                    : "Fetching live prices…"}
+                </p>
+              )}
             </div>
             <button
               onClick={() => setDialogOpen(true)}

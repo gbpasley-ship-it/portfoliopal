@@ -2,6 +2,7 @@ import "server-only";
 import type { MarketDataProvider } from "./provider";
 import { MockProvider } from "./mock/mock-provider";
 import { TwelveDataProvider } from "./twelvedata/twelvedata-provider";
+import { CachedProvider } from "./cache";
 
 /**
  * Provider factory. This is the ONLY place that decides which vendor is active.
@@ -19,7 +20,9 @@ let cached: MarketDataProvider | null = null;
 export function getProvider(): MarketDataProvider {
   if (cached) return cached;
   const key = process.env.TWELVE_DATA_API_KEY?.trim();
-  cached = key ? new TwelveDataProvider(key) : new MockProvider();
+  // Wrap the live vendor in a stale-while-revalidate cache so polling and
+  // multiple clients don't each burn the (tiny) free-tier rate limit.
+  cached = key ? new CachedProvider(new TwelveDataProvider(key)) : new MockProvider();
   return cached;
 }
 

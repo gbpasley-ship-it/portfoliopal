@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import { useJson } from "@/hooks/useJson";
+import { useDebounce } from "@/hooks/useDebounce";
 import type { CandlesResponse, NewsResponse, ProfilesResponse, QuotesResponse } from "@/lib/api-types";
 import type { RangeKey } from "@/lib/market/types";
 import { RANGE_CHANGE_LABEL } from "@/lib/market/ranges";
@@ -26,10 +27,13 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [now] = useState(() => Date.now());
 
-  const quotesState = useJson<QuotesResponse>(`/api/quote?symbol=${sym}`, { refreshMs: 20000 });
-  const candlesState = useJson<CandlesResponse>(`/api/candles?symbol=${sym}&range=${range}`, {
-    refreshMs: 60000,
-  });
+  const quotesState = useJson<QuotesResponse>(`/api/quote?symbol=${sym}`, { refreshMs: 60000 });
+  const quotesReady = quotesState.data != null;
+  const debouncedRange = useDebounce(range, 350);
+  const candlesState = useJson<CandlesResponse>(
+    quotesReady ? `/api/candles?symbol=${sym}&range=${debouncedRange}` : null,
+    { refreshMs: 60000 },
+  );
   const newsState = useJson<NewsResponse>(`/api/news?symbol=${sym}&limit=10`);
   const profileState = useJson<ProfilesResponse>(`/api/profile?symbol=${sym}`);
 
