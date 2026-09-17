@@ -61,6 +61,19 @@ export function NewsCard({ article }: { article: NewsArticle }) {
       <p className="mt-1 text-[13px] leading-relaxed text-[color:var(--color-muted)]">
         {article.summary}
       </p>
+      {article.bullets && article.bullets.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {article.bullets.map((b, i) => (
+            <li
+              key={i}
+              className="flex gap-2 text-[13px] leading-snug text-[color:var(--color-muted)]"
+            >
+              <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[color:var(--color-brand)]" />
+              <span>{b}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <button
         onClick={() =>
           explainArticle({

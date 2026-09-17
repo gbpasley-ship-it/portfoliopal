@@ -45,6 +45,8 @@ export interface NewsArticle {
   symbol?: string;
   headline: string;
   summary: string;
+  /** 2-3 short scannable takeaways so a reader can grasp the story fast */
+  bullets?: string[];
   source: string;
   url: string;
   /** ms epoch */
