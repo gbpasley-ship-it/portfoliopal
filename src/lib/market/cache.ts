@@ -12,21 +12,16 @@ import type {
 /**
  * Stale-while-revalidate cache around a live provider.
  *
- * The problem it solves: rate-limited free tiers (Twelve Data = 8 credits/min,
- * 1 credit per symbol). Without caching, every poll and every client re-fetches
- * per-symbol and blows the budget → 429s → empty data. This cache:
- *   - serves per-symbol quotes/candles from memory within a TTL (so polling is
- *     cheap and only a cache miss hits the vendor),
- *   - on a vendor error (429/network), serves the last-known value instead of
- *     failing — so a rate limit degrades to slightly-stale prices, never $0.
- *
- * Per-instance, in-memory; resets on redeploy. Fine for an MVP.
+ * Solves rate-limited free tiers: serves per-symbol data from memory within a
+ * TTL (so polling and multiple users are cheap), and on a vendor error (429 /
+ * network) serves the last-known value instead of failing — a rate limit
+ * degrades to slightly-stale data, never $0 or a broken page. Per-instance,
+ * in-memory; shared across all users of this server; resets on redeploy.
  */
-// QUOTE_TTL is intentionally longer than the client's 60s quote poll, so most
-// polls are served from cache (no vendor credit) — leaving rate-limit budget for
-// the chart's candle requests. Prices stay ~90s fresh, which is fine here.
-const QUOTE_TTL = 90_000; // 90s
-const CANDLE_TTL = 5 * 60_000; // 5 min
+const QUOTE_TTL = 30_000; // 30s — Finnhub is real-time and 60/min, so keep fresh
+const CANDLE_TTL = 30 * 60_000; // 30 min — protect Twelve Data's tight daily cap hard
+const NEWS_TTL = 10 * 60_000; // 10 min
+const PROFILE_TTL = 6 * 60 * 60_000; // 6h — names/sectors/earnings change rarely
 
 interface Entry<T> {
   value: T;
@@ -44,6 +39,8 @@ export class CachedProvider implements MarketDataProvider {
 
   private quoteCache = new Map<string, Entry<Quote>>();
   private candleCache = new Map<string, Entry<Candle[]>>();
+  private newsCache = new Map<string, Entry<NewsArticle[]>>();
+  private profileCache = new Map<string, Entry<CompanyProfile | null>>();
 
   constructor(private readonly inner: MarketDataProvider) {
     this.id = inner.id;
@@ -55,7 +52,6 @@ export class CachedProvider implements MarketDataProvider {
     const now = Date.now();
     const out: Record<string, Quote> = {};
     const missing: string[] = [];
-
     for (const sym of clean(symbols)) {
       const hit = this.quoteCache.get(sym);
       if (hit && hit.expires > now) out[sym] = hit.value;
@@ -71,11 +67,10 @@ export class CachedProvider implements MarketDataProvider {
           out[sym] = fetched[sym];
         } else {
           const stale = this.quoteCache.get(sym);
-          if (stale) out[sym] = stale.value; // per-symbol error → last known
+          if (stale) out[sym] = stale.value;
         }
       }
     } catch (err) {
-      // Vendor error (e.g. 429): serve stale for anything we've seen before.
       let served = false;
       for (const sym of missing) {
         const stale = this.quoteCache.get(sym);
@@ -93,7 +88,6 @@ export class CachedProvider implements MarketDataProvider {
     const now = Date.now();
     const out: Record<string, Candle[]> = {};
     const missing: string[] = [];
-
     for (const sym of clean(symbols)) {
       const key = `${range}|${sym}`;
       const hit = this.candleCache.get(key);
@@ -111,7 +105,7 @@ export class CachedProvider implements MarketDataProvider {
           out[sym] = fetched[sym];
         } else {
           const stale = this.candleCache.get(key);
-          if (stale) out[sym] = stale.value;
+          out[sym] = stale ? stale.value : (fetched[sym] ?? []);
         }
       }
     } catch (err) {
@@ -128,17 +122,47 @@ export class CachedProvider implements MarketDataProvider {
     return out;
   }
 
-  // News / search / profile are not the rate-limit hot path — pass through.
+  private async cachedNews(key: string, fetcher: () => Promise<NewsArticle[]>): Promise<NewsArticle[]> {
+    const now = Date.now();
+    const hit = this.newsCache.get(key);
+    if (hit && hit.expires > now) return hit.value;
+    try {
+      const value = await fetcher();
+      this.newsCache.set(key, { value, expires: now + NEWS_TTL });
+      return value;
+    } catch (err) {
+      if (hit) return hit.value; // serve stale on error
+      throw err;
+    }
+  }
+
   getCompanyNews(symbol: string, opts?: { limit?: number }): Promise<NewsArticle[]> {
-    return this.inner.getCompanyNews(symbol, opts);
+    const sym = symbol.trim().toUpperCase();
+    return this.cachedNews(`co|${sym}|${opts?.limit ?? 8}`, () =>
+      this.inner.getCompanyNews(sym, opts),
+    );
   }
+
   getMarketNews(opts?: { limit?: number }): Promise<NewsArticle[]> {
-    return this.inner.getMarketNews(opts);
+    return this.cachedNews(`mkt|${opts?.limit ?? 10}`, () => this.inner.getMarketNews(opts));
   }
+
   searchSymbols(query: string): Promise<SymbolInfo[]> {
-    return this.inner.searchSymbols(query);
+    return this.inner.searchSymbols(query); // user-typed, low volume — no cache
   }
-  getProfile(symbol: string): Promise<CompanyProfile | null> {
-    return this.inner.getProfile(symbol);
+
+  async getProfile(symbol: string): Promise<CompanyProfile | null> {
+    const sym = symbol.trim().toUpperCase();
+    const now = Date.now();
+    const hit = this.profileCache.get(sym);
+    if (hit && hit.expires > now) return hit.value;
+    try {
+      const value = await this.inner.getProfile(sym);
+      this.profileCache.set(sym, { value, expires: now + PROFILE_TTL });
+      return value;
+    } catch (err) {
+      if (hit) return hit.value;
+      throw err;
+    }
   }
 }

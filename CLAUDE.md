@@ -31,7 +31,10 @@ src/lib/market/         Market data. THE VENDOR SEAM.
   provider.ts           MarketDataProvider interface (get quotes/candles/news/…)
   index.ts              getProvider() factory — the ONLY place a vendor is chosen
   mock/                 MockProvider: deterministic demo prices/candles/news
-  twelvedata/           TwelveDataProvider: LIVE quotes + candles (news still mock)
+  finnhub/              FinnhubProvider: LIVE quotes + real news + profile/earnings
+  twelvedata/           TwelveDataProvider: LIVE candles (charts)
+  composite.ts          CompositeProvider: quotes/news → Finnhub, candles → Twelve Data
+  cache.ts              CachedProvider: stale-while-revalidate around the live provider
 src/lib/assistant/      AI assistant seam. getAssistant() picks Claude vs Null.
   claude-assistant.ts   Claude-backed ("Ask Perch" + "Explain in plain English")
   prompt.ts             System prompt: plain-English, educational, NOT advice
@@ -64,17 +67,22 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
   modules directly in tests).
 - Route params are async in Next 16: `const { symbol } = await params;`.
 
-## Data source status
+## Data source status — HYBRID (works around free-tier limits)
 
-- **Live prices/candles: Twelve Data** (`TwelveDataProvider`). Set
-  `TWELVE_DATA_API_KEY` in `.env.local` (server-side only) to activate; with no
-  key the app runs on the mock provider. Free tier is 8 req/min, so quotes and
-  candles are **batched** (`getCandles(symbols[], range)`), names ride along on
-  the quote (no separate profile calls on the dashboard).
-- **News + earnings: still simulated** (`newsLive === false`). The badge/footer
-  say "Live prices · sample news" so nothing is misrepresented.
-- Live/demo state is runtime, exposed via `/api/status`; UI reads it through
-  `useStatus()` (client) and `getProvider()` (server, in the footer).
+- **Quotes + news + profile/earnings: Finnhub** (`FINNHUB_API_KEY`). Free tier is
+  60/min with no tight daily cap, so polling prices is safe; news is REAL/credible.
+- **Chart candles: Twelve Data** (`TWELVE_DATA_API_KEY`). Its tight 800/day cap is
+  why it's used *only* for charts — fetched rarely and **hard-cached (30 min)** by
+  `CachedProvider`, shared across all users.
+- `getProvider()` composes these (`CompositeProvider`) and wraps them in
+  `CachedProvider` (stale-while-revalidate: on a 429 it serves last-known data,
+  never $0). With one key that provider does everything; with neither, mock.
+- **Why the earlier attempt failed:** Twelve-Data-only burned its 800/day cap on
+  frequent quote polling. Never route frequent/polled data through a tight daily cap.
+- A missing quote is UNKNOWN (`NaN` → "—" in the UI), never $0/-100% (see
+  `aggregatePositions`).
+- Live/demo state is runtime via `/api/status`; UI reads `useStatus()` (client)
+  and `getProvider()` (server, footer). `newsLive` is true once Finnhub is set.
 
 ## AI assistant
 
