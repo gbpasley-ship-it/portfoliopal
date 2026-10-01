@@ -4,9 +4,11 @@ import { Logo } from "@/components/ui/Logo";
 
 export function EmptyState({
   onAdd,
+  onImport,
   onLoadSample,
 }: {
   onAdd: () => void;
+  onImport: () => void;
   onLoadSample: () => void;
 }) {
   return (
@@ -27,6 +29,12 @@ export function EmptyState({
           Add your first holding
         </button>
         <button
+          onClick={onImport}
+          className="rounded-lg border border-[color:var(--color-border)] px-5 py-2.5 text-sm font-semibold text-[color:var(--color-text)] hover:bg-[color:var(--color-surface-2)]"
+        >
+          Import CSV or screenshot
+        </button>
+        <button
           onClick={onLoadSample}
           className="rounded-lg border border-[color:var(--color-border)] px-5 py-2.5 text-sm font-semibold text-[color:var(--color-text)] hover:bg-[color:var(--color-surface-2)]"
         >
@@ -34,8 +42,8 @@ export function EmptyState({
         </button>
       </div>
       <p className="mt-5 text-[11px] leading-relaxed text-[color:var(--color-faint)]">
-        Your holdings are stored only in this browser. No account, no linking, nothing sent to a
-        server.
+        Your holdings are stored only in this browser. No account, no linking. (Screenshot import
+        sends the image to our AI to read it; it isn&apos;t stored.)
       </p>
     </div>
   );

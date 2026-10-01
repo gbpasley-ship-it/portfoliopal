@@ -1,3 +1,5 @@
+import type { ExtractedHoldings } from "@/lib/portfolio/import";
+import type { ImageInput } from "./extract";
 import type { AssistantContext, AssistantEngine, ChatMessage } from "./types";
 
 /**
@@ -12,5 +14,10 @@ export class NullAssistant implements AssistantEngine {
     void _messages;
     void _context;
     return "The AI assistant isn't turned on yet — an Anthropic API key needs to be added to enable it.";
+  }
+
+  async extractHoldings(_images: ImageInput[]): Promise<ExtractedHoldings> {
+    void _images;
+    throw new Error("Screenshot import needs the AI assistant, which isn't turned on.");
   }
 }

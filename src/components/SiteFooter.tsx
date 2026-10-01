@@ -9,7 +9,7 @@ export function SiteFooter() {
   let dataNote: string | null = null;
   if (!pricesLive) {
     dataNote =
-      "Demo mode: prices and news are simulated sample data, not the live market. Your holdings are stored only in this browser — nothing is sent to a server.";
+      "Demo mode: prices and news are simulated sample data, not the live market. Your holdings are stored only in this browser, never on our server.";
   } else if (!newsLive) {
     dataNote =
       "Prices are live from Twelve Data. News is still simulated sample data. Your holdings are stored only in this browser.";

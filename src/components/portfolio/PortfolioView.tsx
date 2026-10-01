@@ -22,6 +22,7 @@ import { PerformanceChart } from "@/components/PerformanceChart";
 import { TimeframeTabs } from "@/components/TimeframeTabs";
 import { HoldingsTable } from "./HoldingsTable";
 import { AddHoldingDialog } from "./AddHoldingDialog";
+import { ImportHoldingsDialog } from "./ImportHoldingsDialog";
 import { ManageHoldingsDialog } from "./ManageHoldingsDialog";
 import { EmptyState } from "./EmptyState";
 import { InsightsPanel } from "@/components/insights/InsightsPanel";
@@ -29,12 +30,13 @@ import { MarketSnapshot } from "@/components/news/MarketSnapshot";
 import { Delta } from "@/components/ui/Delta";
 
 export function PortfolioView() {
-  const { holdings, ready, addHolding, updateHolding, removeHolding, loadSample, clearAll } =
+  const { holdings, ready, addHolding, updateHolding, removeHolding, importHoldings, loadSample, clearAll } =
     usePortfolio();
   const [range, setRange] = useState<RangeKey>("1D");
   const [scrub, setScrub] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [now] = useState(() => Date.now());
 
   const symbols = useMemo(() => uniqueSymbols(holdings).sort(), [holdings]);
@@ -104,8 +106,20 @@ export function PortfolioView() {
   if (holdings.length === 0) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-10">
-        <EmptyState onAdd={() => setDialogOpen(true)} onLoadSample={loadSample} />
+        <EmptyState
+          onAdd={() => setDialogOpen(true)}
+          onImport={() => setImportOpen(true)}
+          onLoadSample={loadSample}
+        />
         <AddHoldingDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addHolding} />
+        {/* key flips on each open, so every import starts with fresh state. */}
+        <ImportHoldingsDialog
+          key={String(importOpen)}
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          hasExisting={false}
+          onImport={importHoldings}
+        />
       </div>
     );
   }
@@ -144,12 +158,20 @@ export function PortfolioView() {
                 </p>
               )}
             </div>
-            <button
-              onClick={() => setDialogOpen(true)}
-              className="rounded-lg bg-[color:var(--color-brand)] px-4 py-2 text-sm font-semibold text-[color:var(--color-brand-ink)] hover:opacity-90"
-            >
-              + Add
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                onClick={() => setImportOpen(true)}
+                className="rounded-lg border border-[color:var(--color-border)] px-3 py-2 text-sm font-medium text-[color:var(--color-text)] hover:bg-[color:var(--color-surface-2)]"
+              >
+                Import
+              </button>
+              <button
+                onClick={() => setDialogOpen(true)}
+                className="rounded-lg bg-[color:var(--color-brand)] px-4 py-2 text-sm font-semibold text-[color:var(--color-brand-ink)] hover:opacity-90"
+              >
+                + Add
+              </button>
+            </div>
           </div>
 
           <div className="mt-4">
@@ -203,6 +225,13 @@ export function PortfolioView() {
       </div>
 
       <AddHoldingDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addHolding} />
+      <ImportHoldingsDialog
+        key={String(importOpen)}
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        hasExisting={holdings.length > 0}
+        onImport={importHoldings}
+      />
       <ManageHoldingsDialog
         open={manageOpen}
         onClose={() => setManageOpen(false)}

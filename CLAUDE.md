@@ -38,8 +38,10 @@ src/lib/market/         Market data. THE VENDOR SEAM.
 src/lib/assistant/      AI assistant seam. getAssistant() picks Claude vs Null.
   claude-assistant.ts   Claude-backed ("Ask Perch" + "Explain in plain English")
   prompt.ts             System prompt: plain-English, educational, NOT advice
+  extract.ts            Screenshot → holdings: prompt, JSON schema, output validator
 src/lib/portfolio/      Pure portfolio math (cost basis, P&L, weights, series)
   math.ts               ← unit-tested; keep it pure (no IO, no globals)
+  import.ts             CSV / screenshot-result → reviewable rows (pure, tested)
   storage.ts            localStorage persistence (client only)
 src/lib/insights/       InsightEngine interface + RuleBasedInsightEngine
 src/app/api/            Route handlers — the only client-reachable data access
@@ -62,6 +64,9 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
   specific, attributable news events — keep mock headlines generic.
 - **Holdings stay in the browser.** No server persistence, no account linking in
   v1. If that changes, update onboarding copy about what's stored.
+- **Imports are reviewed, never trusted.** CSV is parsed in the browser; every
+  imported row lands in an editable review table. Unknown numbers stay blank
+  ("needs input") — never guessed — and Import is blocked until they're fixed.
 - **Client components** need `"use client"`. `src/lib/market/index.ts` is
   server-only; don't import it into client code or tests (import the mock
   modules directly in tests).
@@ -96,6 +101,12 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
   compact holdings summary for context — the one place portfolio data leaves the
   browser; the widget footer says so.
 - The public endpoint is **rate-limited** (`rate-limit.ts`, best-effort in-memory).
+- **Screenshot import** (`POST /api/import/screenshot`) reuses the same seam:
+  `extractHoldings()` sends the image(s) to **`claude-opus-5-5`** (override with
+  `PERCH_IMPORT_MODEL`) with structured JSON output. Images aren't stored; the
+  dialog says so. Shares the rate limiter (key `import:<ip>`).
+- To exercise it locally without a `.env.local`, use the `perch-railway-env`
+  launch config (`railway run npm run dev`, port 3001).
 
 ## Next
 

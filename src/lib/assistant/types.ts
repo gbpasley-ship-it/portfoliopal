@@ -1,4 +1,6 @@
 /** Types for the AI assistant seam. Kept vendor-agnostic like the market layer. */
+import type { ExtractedHoldings } from "@/lib/portfolio/import";
+import type { ImageInput } from "./extract";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -44,4 +46,6 @@ export interface AssistantEngine {
   readonly id: string;
   readonly isConfigured: boolean;
   chat(messages: ChatMessage[], context: AssistantContext): Promise<string>;
+  /** Reads positions off brokerage screenshots (holdings import). */
+  extractHoldings(images: ImageInput[]): Promise<ExtractedHoldings>;
 }
