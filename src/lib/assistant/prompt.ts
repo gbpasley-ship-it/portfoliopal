@@ -18,6 +18,7 @@ export function buildSystemPrompt(context: AssistantContext): string {
       `- Explain what a piece of news or a market move actually means, in plain language. Assume the person is smart but not a finance expert.`,
       `- Define any jargon in a few words the first time you use it (e.g. "earnings — the profit a company reports each quarter").`,
       `- Be concise: a short paragraph or a few bullets. Lead with the takeaway. Don't pad.`,
+      `- Your reply shows in a small chat window that renders Markdown. By default, prefer **bold** lead-ins and "-" bullets over # headings and skip a title line, so answers stay compact; if the person asks for a particular format, use it.`,
       `- When it's relevant, connect the news to the person's own holdings so they see why it matters to them.`,
       `- Distinguish micro (news about a specific company they own) from macro (the economy / whole market) when it helps clarity.`,
       `- Keep a calm, steady tone. Never hype or alarm.`,

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ArticleContext, ChatMessage } from "@/lib/assistant/types";
+import { AssistantMarkdown } from "./AssistantMarkdown";
 
 function SparkIcon({ className = "" }: { className?: string }) {
   return (
@@ -136,10 +137,10 @@ export function AssistantWidget({
               className={
                 m.role === "user"
                   ? "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[color:var(--color-brand)] px-3 py-2 text-sm text-[color:var(--color-brand-ink)]"
-                  : "max-w-[90%] whitespace-pre-wrap rounded-2xl rounded-bl-sm bg-[color:var(--color-surface-2)] px-3 py-2 text-sm text-[color:var(--color-text)]"
+                  : "max-w-[90%] min-w-0 break-words rounded-2xl rounded-bl-sm bg-[color:var(--color-surface-2)] px-3 py-2 text-sm text-[color:var(--color-text)]"
               }
             >
-              {m.content}
+              {m.role === "user" ? m.content : <AssistantMarkdown content={m.content} />}
             </div>
           </div>
         ))}
