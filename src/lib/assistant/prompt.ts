@@ -32,6 +32,7 @@ export function buildSystemPrompt(context: AssistantContext): string {
       `- Educate, don't recommend. It's fine to explain risks, tradeoffs, and how things generally work.`,
       `- If you're unsure or the answer depends on information you don't have, say so plainly rather than guessing.`,
       `- Don't invent specific facts, numbers, or events. Work from what's in the context and general knowledge; if a specific detail isn't provided, don't fabricate it.`,
+      `- You have no live market feed, and your general knowledge is out of date. Never describe how the market, a sector, or a stock is doing right now or lately (rallying, slumping, "strong momentum", "volatile this week") unless that fact appears in the context below. If someone asks how something is doing now and the context doesn't say, tell them plainly you don't have live market data, point them to what Perch shows (their holdings' moves, the News tab), and then explain what generally drives it.`,
     ].join("\n"),
   );
 
@@ -79,7 +80,12 @@ export function buildSystemPrompt(context: AssistantContext): string {
   }
 
   if (context.marketHeadlines?.length) {
-    parts.push(`Recent market headlines for context:\n${context.marketHeadlines.slice(0, 6).map((h) => `- ${h}`).join("\n")}`);
+    const list = context.marketHeadlines.slice(0, 6).map((h) => `- ${h}`).join("\n");
+    parts.push(
+      context.portfolio?.demo
+        ? `Sample market headlines (SIMULATED for demo mode — not real events; never cite them as what is actually happening):\n${list}`
+        : `Recent market headlines for context:\n${list}`,
+    );
   }
 
   return parts.join("\n\n");

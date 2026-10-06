@@ -36,6 +36,22 @@ describe("buildSystemPrompt", () => {
     expect(p.toLowerCase()).not.toContain("simulated sample data");
   });
 
+  it("always forbids describing current market conditions it wasn't given", () => {
+    const p = buildSystemPrompt({});
+    expect(p).toContain("no live market feed");
+    expect(p).toContain("unless that fact appears in the context");
+  });
+
+  it("labels headlines as simulated in demo mode, and as real when live", () => {
+    const headlines = ["Stocks edge higher as investors weigh rate outlook"];
+    const demo = buildSystemPrompt({ portfolio: { demo: true, holdings: [] }, marketHeadlines: headlines });
+    expect(demo).toContain("SIMULATED for demo mode");
+    expect(demo).toContain(headlines[0]);
+    const live = buildSystemPrompt({ portfolio: { demo: false, holdings: [] }, marketHeadlines: headlines });
+    expect(live).toContain("Recent market headlines for context");
+    expect(live).not.toContain("SIMULATED");
+  });
+
   it("includes the article the user is asking about", () => {
     const p = buildSystemPrompt({
       article: {
