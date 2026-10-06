@@ -44,6 +44,8 @@ src/lib/portfolio/      Pure portfolio math (cost basis, P&L, weights, series)
   import.ts             CSV / screenshot-result → reviewable rows (pure, tested)
   storage.ts            localStorage persistence (client only)
 src/lib/insights/       InsightEngine interface + RuleBasedInsightEngine
+src/lib/news/match.ts   Which companies a story names (ticker/name) → company-news
+                        filter, duplicate merging, "Your holdings in this story" tags
 src/app/api/            Route handlers — the only client-reachable data access
 src/components/         UI (Robinhood-style dark theme)
 src/hooks/              usePortfolio (holdings), useJson (fetch)
