@@ -8,7 +8,7 @@ import type {
   RangeKey,
   SymbolInfo,
 } from "../types";
-import { mapNews, mapProfile, mapQuote, mapSearch, nextEarningsFrom } from "./map";
+import { isFinanceStory, mapNews, mapProfile, mapQuote, mapSearch, nextEarningsFrom } from "./map";
 
 /**
  * Finnhub (https://finnhub.io) — free tier: 60 calls/min, no tight daily cap,
@@ -116,7 +116,9 @@ export class FinnhubProvider implements MarketDataProvider {
 
   async getMarketNews(opts?: { limit?: number }): Promise<NewsArticle[]> {
     const raw = await this.get("/news", { category: "general" });
-    return mapNews(raw, undefined, opts?.limit ?? 10);
+    // Map everything (the feed is ~100 items), drop non-market stories, then limit.
+    const all = mapNews(raw, undefined, Number.MAX_SAFE_INTEGER);
+    return all.filter((a) => isFinanceStory(a.headline, a.summary)).slice(0, opts?.limit ?? 10);
   }
 
   async searchSymbols(query: string): Promise<SymbolInfo[]> {

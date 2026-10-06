@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isFinanceStory,
   keywordSentiment,
   mapNews,
   mapProfile,
@@ -97,5 +98,36 @@ describe("keywordSentiment", () => {
     expect(keywordSentiment("shares surge to record high")).toBe("positive");
     expect(keywordSentiment("stock plunges on downgrade")).toBe("negative");
     expect(keywordSentiment("company to host investor day")).toBe("neutral");
+  });
+});
+
+describe("isFinanceStory", () => {
+  // Real headlines from Finnhub's general feed (2026-10-06).
+  it.each([
+    "What's behind an 'explosion of buying' Tuesday, including the rally in GE Vernova",
+    "Nigeria's Dangote refinery targets 10 million retail investors for planned IPO, CEO says - Reuters",
+    "Marvell stock surges after company raises 2028 revenue outlook to $20 billion",
+    "Oil jumps as Iran tensions rattle supply outlook",
+    "Fed's Powell signals patience on rate cuts",
+    "S&P 500 closes at record as tech leads",
+  ])("keeps market news: %s", (h) => {
+    expect(isFinanceStory(h)).toBe(true);
+  });
+
+  it.each([
+    "Californians blast Trump remark that Iran could 'take out' Los Angeles, San Diego - Reuters",
+    "UK police make further arrest over suspected Fairford airbase plot - Reuters",
+    "British Airways plans record 106-seat business class on Airbus A380 jumbo jets",
+    "Iran drone plot fears led US to remove bombers from UK base, US officials say - Reuters",
+  ])("drops non-market stories: %s", (h) => {
+    expect(isFinanceStory(h)).toBe(false);
+  });
+
+  it("can qualify a story from its summary", () => {
+    expect(isFinanceStory("Airline unveils new cabins", "Shares rose 3% after the announcement.")).toBe(true);
+  });
+
+  it("matches whole words only", () => {
+    expect(isFinanceStory("Second suspect detained in Downtown oiled-floor case")).toBe(false);
   });
 });

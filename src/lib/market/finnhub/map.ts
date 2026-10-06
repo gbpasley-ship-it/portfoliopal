@@ -66,6 +66,34 @@ function mapNewsItem(raw: Json, symbol: string | undefined, index: number): News
   };
 }
 
+/**
+ * Finnhub's "general" feed mixes market news with world/politics stories that
+ * don't name any market link. For the market-news surfaces we keep only
+ * stories that do — geopolitics still gets through when the story itself ties
+ * it to markets ("Oil jumps on Iran tensions"), pure politics doesn't.
+ */
+const FINANCE_RE = new RegExp(
+  [
+    "stocks?", "shares", "equit(?:y|ies)", "markets?", "investors?", "traders?", "wall street",
+    "s&p", "dow", "nasdaq", "russell", "index(?:es)?", "futures", "etfs?",
+    "earnings", "revenue", "profits?", "quarterly", "guidance", "outlook", "forecasts?", "dividends?",
+    "buybacks?", "valuation", "analysts?", "downgrades?", "upgrades?", "price target",
+    "ipo", "mergers?", "acquisitions?", "acquires?", "takeover", "deal talks",
+    "fed", "federal reserve", "central bank", "rates?", "rate cut", "rate hike", "inflation", "cpi",
+    "jobs report", "payrolls", "unemployment", "gdp", "recession", "econom(?:y|ic|ies|ists?)",
+    "treasur(?:y|ies)", "bonds?", "yields?", "dollar", "currenc(?:y|ies)", "forex",
+    "oil", "crude", "opec", "gold", "commodit(?:y|ies)", "bitcoin", "crypto",
+    "tariffs?", "trade war", "sanctions", "rally", "rallies", "sell-?off", "selloff", "slump", "surges?", "plunges?",
+    "banks?", "lenders?", "sec", "hedge funds?", "billion", "trillion",
+  ].join("|"),
+  "i",
+);
+const FINANCE_WORD_RE = new RegExp(`(?:^|[^a-z&])(?:${FINANCE_RE.source})(?:$|[^a-z])`, "i");
+
+export function isFinanceStory(headline: string, summary = ""): boolean {
+  return FINANCE_WORD_RE.test(`${headline} ${summary}`);
+}
+
 export function mapNews(raw: Json, symbol: string | undefined, limit: number): NewsArticle[] {
   if (!Array.isArray(raw)) return [];
   const items: NewsArticle[] = [];
