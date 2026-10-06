@@ -1,4 +1,7 @@
+"use client";
+
 import type { NewsArticle } from "@/lib/market/types";
+import { useHoldingRefs } from "@/hooks/useHoldingRefs";
 import { NewsCard } from "./NewsCard";
 
 export function NewsList({
@@ -10,6 +13,7 @@ export function NewsList({
   loading?: boolean;
   emptyLabel?: string;
 }) {
+  const holdings = useHoldingRefs();
   if (loading && !articles) {
     return (
       <div className="grid gap-3">
@@ -32,7 +36,7 @@ export function NewsList({
   return (
     <div className="grid gap-3">
       {articles.map((a) => (
-        <NewsCard key={a.id} article={a} />
+        <NewsCard key={a.id} article={a} holdings={holdings} />
       ))}
     </div>
   );

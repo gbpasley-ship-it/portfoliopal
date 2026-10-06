@@ -43,6 +43,8 @@ export interface NewsArticle {
   id: string;
   /** undefined for market-wide news */
   symbol?: string;
+  /** every requested ticker this story concerns (set when duplicates are merged) */
+  symbols?: string[];
   headline: string;
   summary: string;
   /** 2-3 short scannable takeaways so a reader can grasp the story fast */

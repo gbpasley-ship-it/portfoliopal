@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { NewsArticle, NewsSentiment } from "@/lib/market/types";
 import { formatRelativeTime } from "@/lib/format";
 import { useAssistant } from "@/components/assistant/AssistantProvider";
+import { mentionedHoldings, type CompanyRef } from "@/lib/news/match";
 
 const SENTIMENT_COLOR: Record<NewsSentiment, string> = {
   positive: "var(--color-up)",
@@ -17,9 +18,11 @@ const SENTIMENT_LABEL: Record<NewsSentiment, string> = {
   neutral: "Neutral",
 };
 
-export function NewsCard({ article }: { article: NewsArticle }) {
+export function NewsCard({ article, holdings = [] }: { article: NewsArticle; holdings?: CompanyRef[] }) {
   const { explainArticle } = useAssistant();
   const micro = Boolean(article.symbol);
+  // Which of the user's holdings this story names (by ticker or company name).
+  const affected = mentionedHoldings(article, holdings);
   return (
     <article className="rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4 transition-colors hover:border-[color:var(--color-elevated)]">
       <div className="mb-1.5 flex items-center gap-2 text-xs text-[color:var(--color-faint)]">
@@ -41,14 +44,6 @@ export function NewsCard({ article }: { article: NewsArticle }) {
         <span className="font-medium text-[color:var(--color-muted)]">{article.source}</span>
         <span aria-hidden="true">·</span>
         <span className="tnum">{formatRelativeTime(article.publishedAt)}</span>
-        {article.symbol && (
-          <Link
-            href={`/holdings/${article.symbol}`}
-            className="tnum ml-auto rounded bg-[color:var(--color-surface-2)] px-1.5 py-0.5 font-semibold text-[color:var(--color-muted)] hover:text-[color:var(--color-text)]"
-          >
-            {article.symbol}
-          </Link>
-        )}
       </div>
       <a
         href={article.url}
@@ -80,7 +75,7 @@ export function NewsCard({ article }: { article: NewsArticle }) {
             headline: article.headline,
             summary: article.summary,
             source: article.source,
-            symbol: article.symbol,
+            symbol: affected.length ? affected.join(", ") : article.symbol,
             sentiment: article.sentiment,
           })
         }
@@ -94,6 +89,27 @@ export function NewsCard({ article }: { article: NewsArticle }) {
         </svg>
         Explain in plain English
       </button>
+      {affected.length > 0 && <AffectedHoldings symbols={affected} />}
     </article>
+  );
+}
+
+/** Footer: the user's holdings this story is about, each linking to its page. */
+function AffectedHoldings({ symbols }: { symbols: string[] }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[color:var(--color-border-soft)] pt-2.5">
+      <span className="mr-0.5 text-[11px] text-[color:var(--color-faint)]">
+        {symbols.length === 1 ? "Your holding in this story" : "Your holdings in this story"}
+      </span>
+      {symbols.map((sym) => (
+        <Link
+          key={sym}
+          href={`/holdings/${sym}`}
+          className="tnum rounded-md border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[color:var(--color-brand)] hover:border-[color:var(--color-brand)]"
+        >
+          {sym}
+        </Link>
+      ))}
+    </div>
   );
 }
