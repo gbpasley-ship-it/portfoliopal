@@ -125,11 +125,16 @@ export function PortfolioView() {
   }
 
   const hasQuotes = quotesState.data != null;
-  const baseValue = series.length ? series[0].value : summary.marketValue;
+  // Without chart data (no candle source, or candles still loading) there's no
+  // window to measure, so fall back to today's change from the quotes rather
+  // than showing a false $0.00.
+  const hasSeries = series.length >= 2;
+  const baseValue = hasSeries ? series[0].value : summary.marketValue;
   const shownValue =
     scrub !== null && series[scrub] ? series[scrub].value : summary.marketValue;
-  const shownChange = shownValue - baseValue;
-  const shownPct = baseValue ? shownChange / baseValue : 0;
+  const shownChange = hasSeries ? shownValue - baseValue : summary.dayChange;
+  const shownPct = hasSeries ? (baseValue ? shownChange / baseValue : 0) : summary.dayChangePct;
+  const changeLabel = scrub !== null ? "at cursor" : hasSeries ? RANGE_CHANGE_LABEL[range] : "Today";
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6">
@@ -147,7 +152,7 @@ export function PortfolioView() {
               <div className="mt-1 flex items-center gap-2 text-sm">
                 <Delta value={shownChange} pct={shownPct} />
                 <span className="text-[color:var(--color-faint)]">
-                  {scrub !== null ? "at cursor" : RANGE_CHANGE_LABEL[range]}
+                  {changeLabel}
                 </span>
               </div>
               {!hasQuotes && symbols.length > 0 && (
