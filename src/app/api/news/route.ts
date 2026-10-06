@@ -5,6 +5,9 @@ import { dedupeArticles, mentionsCompany } from "@/lib/news/match";
 
 export const dynamic = "force-dynamic";
 
+/** How many of a ticker's live stories to scan for ones that name the company. */
+const LIVE_FEED_DEPTH = 250;
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const scope = searchParams.get("scope");
@@ -21,12 +24,13 @@ export async function GET(req: Request) {
   if (scope === "market" || symbols.length === 0) {
     articles = dedupeArticles(await provider.getMarketNews({ limit })).slice(0, limit);
   } else {
-    // Live feeds tag loosely related stories to a ticker, so over-fetch, keep
-    // only stories that actually name the company, then merge duplicates
+    // Live feeds tag loosely related stories to a ticker (often most of the
+    // newest items), so take the whole feed — one vendor call either way —
+    // keep only stories that actually name the company, then merge duplicates
     // (the same story tagged to several of your holdings becomes one card).
     // Demo news is generated per company, so it skips the filter.
     const perSymbol = symbols.length === 1 ? limit : Math.max(3, Math.ceil(limit / symbols.length));
-    const fetchPer = provider.newsLive ? Math.min(perSymbol * 3, 40) : perSymbol;
+    const fetchPer = provider.newsLive ? LIVE_FEED_DEPTH : perSymbol;
     const groups = await Promise.all(
       symbols.map(async (sym) => {
         const [news, profile] = await Promise.all([
