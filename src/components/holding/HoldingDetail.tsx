@@ -38,9 +38,10 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
   const profileState = useJson<ProfilesResponse>(`/api/profile?symbol=${sym}`);
 
   const quote = quotesState.data?.quotes?.[sym];
+  // Only candles for the range on screen (not the previous one while loading).
   const candles = useMemo(
-    () => candlesState.data?.candles?.[sym] ?? [],
-    [candlesState.data, sym],
+    () => (candlesState.data?.range === debouncedRange ? (candlesState.data?.candles?.[sym] ?? []) : []),
+    [candlesState.data, sym, debouncedRange],
   );
   const news = newsState.data?.articles;
   const profile = profileState.data?.profiles?.[sym] ?? null;
@@ -88,9 +89,13 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
 
   const shownPrice =
     scrub !== null && series[scrub] ? series[scrub].value : quote?.price ?? 0;
-  const basePrice = series.length ? series[0].value : quote?.previousClose ?? 0;
+  // "Today" (1D), or no chart data yet, is measured from yesterday's close.
+  const fromPrevClose = range === "1D" || series.length < 2;
+  const basePrice = fromPrevClose ? (quote?.previousClose ?? 0) : series[0].value;
   const priceChange = shownPrice - basePrice;
   const priceChangePct = basePrice ? priceChange / basePrice : 0;
+  // Colour by the day (not the scrub position) so the line doesn't flip while hovering.
+  const chartUp = fromPrevClose ? (quote ? quote.price >= quote.previousClose : true) : windowChange >= 0;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6">
@@ -119,7 +124,7 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
                 <span className="pb-1 text-sm">
                   <Delta value={priceChange} pct={priceChangePct} />{" "}
                   <span className="text-[color:var(--color-faint)]">
-                    {scrub !== null ? "at cursor" : RANGE_CHANGE_LABEL[range]}
+                    {scrub !== null ? "at cursor" : fromPrevClose ? "Today" : RANGE_CHANGE_LABEL[range]}
                   </span>
                 </span>
               </div>
@@ -133,7 +138,19 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
           </div>
 
           <div className="mt-4">
-            <PerformanceChart points={series} positive={windowChange >= 0} onScrub={setScrub} />
+            <PerformanceChart
+              points={series}
+              positive={chartUp}
+              onScrub={setScrub}
+              baseline={range === "1D" ? quote?.previousClose : undefined}
+              emptyMessage={
+                candlesState.error
+                  ? "Chart data is catching up (free-tier rate limit) — retrying…"
+                  : !candlesState.data && quotesReady
+                    ? "Loading chart…"
+                    : undefined
+              }
+            />
           </div>
           <div className="mt-3">
             <TimeframeTabs value={range} onChange={setRange} />

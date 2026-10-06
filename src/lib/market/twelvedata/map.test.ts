@@ -6,6 +6,7 @@ import {
   parseSearchResponse,
   parseTimeSeriesResponse,
   rangeToInterval,
+  sliceForRange,
 } from "./map";
 import { RANGES } from "../ranges";
 import type { RangeKey } from "../types";
@@ -120,6 +121,36 @@ describe("rangeToInterval", () => {
       expect(interval).toBeTruthy();
       expect(outputsize).toBeGreaterThan(0);
     });
+  });
+
+  it("shares one download across the short intraday ranges", () => {
+    const intervals = new Set((["5M", "10M", "30M", "1H"] as RangeKey[]).map((r) => rangeToInterval(r).interval));
+    expect(intervals).toEqual(new Set(["1min"]));
+    expect(rangeToInterval("1M").interval).toBe(rangeToInterval("1Y").interval);
+  });
+});
+
+describe("sliceForRange", () => {
+  const bar = (iso: string, c: number) => ({ t: Date.parse(iso + "Z"), o: c, h: c, l: c, c, v: 0 });
+
+  it("keeps the newest N bars", () => {
+    const base = Array.from({ length: 60 }, (_, i) => bar(`2026-10-06T13:${String(i).padStart(2, "0")}:00`, i));
+    expect(sliceForRange(base, "5M").map((b) => b.c)).toEqual([55, 56, 57, 58, 59]);
+    expect(sliceForRange(base, "1H")).toHaveLength(60);
+  });
+
+  it("limits 1D to the latest trading session", () => {
+    const base = [
+      bar("2026-10-05T15:50:00", 1),
+      bar("2026-10-05T15:55:00", 2),
+      bar("2026-10-06T09:30:00", 3),
+      bar("2026-10-06T09:35:00", 4),
+    ];
+    expect(sliceForRange(base, "1D").map((b) => b.c)).toEqual([3, 4]);
+  });
+
+  it("handles an empty series", () => {
+    expect(sliceForRange([], "1D")).toEqual([]);
   });
 });
 

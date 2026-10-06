@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   aggregatePositions,
+  missingCandleSymbols,
   portfolioSeries,
   sharesBySymbol,
   summarize,
@@ -110,17 +111,42 @@ describe("portfolioSeries", () => {
     expect(series[1].value).toBe(2 * 110 + 1 * 420); // 640
   });
 
-  it("aligns on the shortest series", () => {
+  it("aligns on the shortest series, from the newest bar", () => {
     const shares = { A: 1, B: 1 };
-    const candles = { A: [candle(1, 10), candle(2, 12)], B: [candle(1, 5)] };
+    // B only has the latest bar (e.g. a recent IPO): it must pair with A's
+    // latest close (12), not A's oldest (10).
+    const candles = { A: [candle(1, 10), candle(2, 12)], B: [candle(2, 5)] };
     const series = portfolioSeries(shares, candles);
     expect(series).toHaveLength(1);
-    expect(series[0].value).toBe(15);
+    expect(series[0].value).toBe(17);
+    expect(series[0].t).toBe(candle(2, 0).t);
   });
 
-  it("ignores symbols with zero shares or no candles", () => {
+  it("matches bars by timestamp when one series has an extra newer bar", () => {
+    // B was downloaded later and has a bar at t=3 that A doesn't: the chart
+    // must stop at t=2 rather than pair A@2 with B@3.
+    const shares = { A: 1, B: 1 };
+    const candles = {
+      A: [candle(1, 10), candle(2, 12)],
+      B: [candle(1, 5), candle(2, 6), candle(3, 99)],
+    };
+    expect(portfolioSeries(shares, candles)).toEqual([
+      { t: 1, value: 15 },
+      { t: 2, value: 18 },
+    ]);
+  });
+
+  it("ignores symbols with zero shares", () => {
     const series = portfolioSeries({ A: 0, B: 1 }, { A: [candle(1, 10)], B: [candle(1, 5)] });
     expect(series[0].value).toBe(5);
+  });
+
+  it("returns nothing rather than a partial portfolio when a holding has no candles", () => {
+    const shares = { A: 1, B: 1 };
+    expect(portfolioSeries(shares, { A: [candle(1, 10)], B: [] })).toEqual([]);
+    expect(portfolioSeries(shares, { A: [candle(1, 10)] })).toEqual([]);
+    expect(missingCandleSymbols(shares, { A: [candle(1, 10)] })).toEqual(["B"]);
+    expect(missingCandleSymbols(shares, { A: [candle(1, 10)], B: [candle(1, 5)] })).toEqual([]);
   });
 });
 
@@ -153,5 +179,15 @@ describe("helpers", () => {
   });
   it("uniqueSymbols returns normalized distinct symbols", () => {
     expect(uniqueSymbols(holdings).sort()).toEqual(["AAPL", "MSFT"]);
+  });
+});
+
+describe("portfolioSeries with the demo provider", () => {
+  it("lines up every demo holding on the same time grid", async () => {
+    const { MockProvider } = await import("../market/mock/mock-provider");
+    const candles = await new MockProvider().getCandles(["AAPL", "NVDA", "MSFT"], "1W");
+    const series = portfolioSeries({ AAPL: 1, NVDA: 2, MSFT: 3 }, candles);
+    expect(series.length).toBe(candles.AAPL.length);
+    expect(series.length).toBeGreaterThan(10);
   });
 });

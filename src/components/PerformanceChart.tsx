@@ -17,11 +17,16 @@ export function PerformanceChart({
   positive,
   height = 300,
   onScrub,
+  baseline,
+  emptyMessage = "Not enough data to chart yet.",
 }: {
   points: SeriesPoint[];
   positive: boolean;
   height?: number;
   onScrub?: (index: number | null) => void;
+  /** value for the dashed reference line (e.g. yesterday's close); defaults to the first point */
+  baseline?: number;
+  emptyMessage?: string;
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -30,6 +35,7 @@ export function PerformanceChart({
   const geom = useMemo(() => {
     if (points.length < 2) return null;
     const values = points.map((p) => p.value);
+    if (baseline !== undefined && Number.isFinite(baseline)) values.push(baseline);
     let min = Math.min(...values);
     let max = Math.max(...values);
     if (min === max) {
@@ -43,8 +49,9 @@ export function PerformanceChart({
       .map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(2)},${y(p.value).toFixed(2)}`)
       .join(" ");
     const area = `${line} L${W},${H} L0,${H} Z`;
-    return { x, y, line, area, baseY: y(points[0].value) };
-  }, [points]);
+    const ref0 = baseline !== undefined && Number.isFinite(baseline) ? baseline : points[0].value;
+    return { x, y, line, area, baseY: y(ref0) };
+  }, [points, baseline]);
 
   if (!geom) {
     return (
@@ -52,7 +59,7 @@ export function PerformanceChart({
         style={{ height }}
         className="grid place-items-center text-sm text-[color:var(--color-muted)]"
       >
-        Not enough data to chart yet.
+        {emptyMessage}
       </div>
     );
   }

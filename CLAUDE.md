@@ -76,9 +76,16 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
 
 - **Quotes + news + profile/earnings: Finnhub** (`FINNHUB_API_KEY`). Free tier is
   60/min with no tight daily cap, so polling prices is safe; news is REAL/credible.
-- **Chart candles: Twelve Data** (`TWELVE_DATA_API_KEY`). Its tight 800/day cap is
-  why it's used *only* for charts — fetched rarely and **hard-cached (30 min)** by
-  `CachedProvider`, shared across all users.
+- **Chart candles: Twelve Data** (`TWELVE_DATA_API_KEY`). Free tier = **8 credits/min,
+  800/day, 1 credit per symbol**, so it's used *only* for charts. `TwelveDataProvider`
+  downloads a few shared base series (`BASE_SERIES` in `twelvedata/map.ts`: 5M–1H are
+  slices of one 1-min series, 1M/1Y of one daily series), reuses each for its TTL, and
+  throttles through `CreditLimiter` (waits ≤20s, then returns what it has).
+- **Never draw a partial portfolio chart.** `portfolioSeries` returns `[]` if any
+  priced holding lacks candles; the UI shows "Loading chart data… N of M" and retries.
+  "Today" (1D) is always measured from yesterday's close, matching the holdings table.
+- **Market news is filtered to finance stories** (`isFinanceStory` in `finnhub/map.ts`);
+  Finnhub's "general" feed otherwise includes non-market world/politics news.
 - `getProvider()` composes these (`CompositeProvider`) and wraps them in
   `CachedProvider` (stale-while-revalidate: on a 429 it serves last-known data,
   never $0). With one key that provider does everything; with neither, mock.

@@ -10,7 +10,7 @@ import { CachedProvider } from "./cache";
  * Provider factory — the ONLY place vendors are chosen. Live data uses a hybrid
  * to work around free-tier limits:
  *   - FINNHUB_API_KEY  → real-time quotes + real news (60/min, no tight daily cap)
- *   - TWELVE_DATA_API_KEY → chart candles (rarely fetched, hard-cached)
+ *   - TWELVE_DATA_API_KEY → chart candles (shared base series, rate-limited)
  * With both keys, quotes/news come from Finnhub and candles from Twelve Data.
  * With one key, that provider does everything. With neither, the mock provider.
  * Everything is wrapped in a stale-while-revalidate cache.

@@ -45,10 +45,13 @@ export class MockProvider implements MarketDataProvider {
 
   async getCandles(symbols: string[], range: RangeKey): Promise<Record<string, Candle[]>> {
     const out: Record<string, Candle[]> = {};
+    // One clock reading for the whole request, so every symbol shares the same
+    // time grid (the portfolio chart aligns holdings by timestamp).
+    const now = Date.now();
     for (const raw of symbols) {
       const symbol = raw.trim().toUpperCase();
       if (!symbol) continue;
-      out[symbol] = buildCandles(symbol, range);
+      out[symbol] = buildCandles(symbol, range, now);
     }
     return out;
   }

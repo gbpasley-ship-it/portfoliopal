@@ -131,19 +131,56 @@ export function parseSearchResponse(json: Json): SymbolInfo[] {
   return results;
 }
 
-/** Map a Perch timeframe to the best Twelve Data interval + output size. */
-export function rangeToInterval(range: RangeKey): { interval: string; outputsize: number } {
-  const MAP: Record<RangeKey, { interval: string; outputsize: number }> = {
-    "5M": { interval: "1min", outputsize: 5 },
-    "10M": { interval: "1min", outputsize: 10 },
-    "30M": { interval: "1min", outputsize: 30 },
-    "1H": { interval: "1min", outputsize: 60 },
-    "4H": { interval: "5min", outputsize: 48 },
-    "1D": { interval: "5min", outputsize: 78 },
-    "1W": { interval: "30min", outputsize: 84 },
-    "1M": { interval: "1day", outputsize: 22 },
-    "1Y": { interval: "1day", outputsize: 252 },
-    MAX: { interval: "1week", outputsize: 260 },
-  };
-  return MAP[range];
+/**
+ * Base series we actually download. Several Perch timeframes share one series
+ * (e.g. 5M–1H are all slices of the last 60 one-minute bars), so flipping
+ * between timeframes costs no extra credits. `ttlMs` is how long a downloaded
+ * base series is reused — short for intraday, long for daily/weekly bars that
+ * only change once a session.
+ */
+export const BASE_SERIES = {
+  "1min": { outputsize: 60, ttlMs: 2 * 60_000 },
+  "5min": { outputsize: 78, ttlMs: 5 * 60_000 },
+  "30min": { outputsize: 84, ttlMs: 30 * 60_000 },
+  "1day": { outputsize: 252, ttlMs: 6 * 60 * 60_000 },
+  "1week": { outputsize: 260, ttlMs: 12 * 60 * 60_000 },
+} as const;
+
+export type BaseInterval = keyof typeof BASE_SERIES;
+
+/** Which base series a timeframe is cut from, and how much of it to keep. */
+const RANGE_SPEC: Record<RangeKey, { interval: BaseInterval; take: number | "session" }> = {
+  "5M": { interval: "1min", take: 5 },
+  "10M": { interval: "1min", take: 10 },
+  "30M": { interval: "1min", take: 30 },
+  "1H": { interval: "1min", take: 60 },
+  "4H": { interval: "5min", take: 48 },
+  // "Today" = the latest trading session only, so the chart matches the
+  // day change measured from yesterday's close.
+  "1D": { interval: "5min", take: "session" },
+  "1W": { interval: "30min", take: 84 },
+  "1M": { interval: "1day", take: 22 },
+  "1Y": { interval: "1day", take: 252 },
+  MAX: { interval: "1week", take: 260 },
+};
+
+export function rangeToInterval(range: RangeKey): { interval: BaseInterval; outputsize: number } {
+  const { interval } = RANGE_SPEC[range];
+  return { interval, outputsize: BASE_SERIES[interval].outputsize };
+}
+
+/**
+ * Cuts a timeframe out of its base series (oldest → newest). Timestamps are
+ * exchange-local parsed as UTC (see parseDatetime), so the UTC calendar date
+ * of a bar is its exchange trading date.
+ */
+export function sliceForRange(candles: Candle[], range: RangeKey): Candle[] {
+  if (candles.length === 0) return candles;
+  const { take } = RANGE_SPEC[range];
+  if (take === "session") {
+    const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+    const last = day(candles[candles.length - 1].t);
+    return candles.filter((c) => day(c.t) === last);
+  }
+  return candles.slice(-take);
 }

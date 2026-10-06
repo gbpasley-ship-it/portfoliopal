@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import { useJson } from "@/hooks/useJson";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -10,6 +10,7 @@ import type { RangeKey } from "@/lib/market/types";
 import { RANGE_CHANGE_LABEL } from "@/lib/market/ranges";
 import {
   aggregatePositions,
+  missingCandleSymbols,
   portfolioSeries,
   sharesBySymbol,
   summarize,
@@ -62,7 +63,12 @@ export function PortfolioView() {
   );
 
   const quotes = useMemo(() => quotesState.data?.quotes ?? {}, [quotesState.data]);
-  const candles = useMemo(() => candlesState.data?.candles ?? {}, [candlesState.data]);
+  // Only use candles for the range on screen — while a new range loads (or if
+  // it fails), don't keep drawing the previous range under the new label.
+  const candles = useMemo(
+    () => (candlesState.data?.range === debouncedRange ? (candlesState.data?.candles ?? {}) : {}),
+    [candlesState.data, debouncedRange],
+  );
   const profiles: Record<string, CompanyProfile | null> = useMemo(
     () => profilesState.data?.profiles ?? {},
     [profilesState.data],
@@ -82,10 +88,27 @@ export function PortfolioView() {
     [holdings, quotes, names],
   );
   const summary = useMemo(() => summarize(positions), [positions]);
-  const series = useMemo(
-    () => portfolioSeries(sharesBySymbol(holdings), candles),
-    [holdings, candles],
+  // The chart covers holdings with a known price; an unknown ticker (no quote)
+  // can't be valued, so it mustn't block the chart forever.
+  const chartShares = useMemo(() => {
+    const all = sharesBySymbol(holdings);
+    return Object.fromEntries(
+      Object.entries(all).filter(([sym]) => Number.isFinite(quotes[sym]?.price)),
+    );
+  }, [holdings, quotes]);
+  const series = useMemo(() => portfolioSeries(chartShares, candles), [chartShares, candles]);
+  const chartMissing = useMemo(
+    () => (candlesState.data ? missingCandleSymbols(chartShares, candles) : []),
+    [chartShares, candles, candlesState.data],
   );
+  // Free-tier chart data arrives in batches; while holdings are still missing,
+  // check back sooner than the normal 60s poll.
+  const reloadCandles = candlesState.reload;
+  useEffect(() => {
+    if (chartMissing.length === 0) return;
+    const id = setTimeout(reloadCandles, 15_000);
+    return () => clearTimeout(id);
+  }, [chartMissing.length, reloadCandles, candlesState.data]);
   const windowRet = useMemo(() => windowReturn(series), [series]);
 
   const insights = useMemo(
@@ -125,16 +148,28 @@ export function PortfolioView() {
   }
 
   const hasQuotes = quotesState.data != null;
-  // Without chart data (no candle source, or candles still loading) there's no
-  // window to measure, so fall back to today's change from the quotes rather
-  // than showing a false $0.00.
+  // "Today" (1D) is measured from yesterday's close, like the holdings table.
+  // Without chart data (no candle source, or still loading) there's no window
+  // to measure either, so fall back to today's change rather than a false $0.
+  const prevCloseValue = summary.marketValue - summary.dayChange;
   const hasSeries = series.length >= 2;
-  const baseValue = hasSeries ? series[0].value : summary.marketValue;
+  const fromPrevClose = range === "1D" || !hasSeries;
+  const baseValue = fromPrevClose ? prevCloseValue : series[0].value;
   const shownValue =
     scrub !== null && series[scrub] ? series[scrub].value : summary.marketValue;
-  const shownChange = hasSeries ? shownValue - baseValue : summary.dayChange;
-  const shownPct = hasSeries ? (baseValue ? shownChange / baseValue : 0) : summary.dayChangePct;
-  const changeLabel = scrub !== null ? "at cursor" : hasSeries ? RANGE_CHANGE_LABEL[range] : "Today";
+  const shownChange = shownValue - baseValue;
+  const shownPct = baseValue ? shownChange / baseValue : 0;
+  const changeLabel = scrub !== null ? "at cursor" : fromPrevClose ? "Today" : RANGE_CHANGE_LABEL[range];
+  const chartUp = range === "1D" ? summary.dayChange >= 0 : windowRet.change >= 0;
+  const chartTotal = Object.keys(chartShares).length;
+  const chartEmptyMessage =
+    chartMissing.length > 0
+      ? `Loading chart data… ${chartTotal - chartMissing.length} of ${chartTotal} holdings ready`
+      : candlesState.error
+        ? "Chart data is catching up (free-tier rate limit) — retrying…"
+        : !candlesState.data && quotesReady
+          ? "Loading chart…"
+          : undefined;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6">
@@ -182,8 +217,10 @@ export function PortfolioView() {
           <div className="mt-4">
             <PerformanceChart
               points={series}
-              positive={windowRet.change >= 0}
+              positive={chartUp}
               onScrub={setScrub}
+              baseline={range === "1D" ? prevCloseValue : undefined}
+              emptyMessage={chartEmptyMessage}
             />
           </div>
           <div className="mt-3">

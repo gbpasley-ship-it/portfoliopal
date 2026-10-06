@@ -9,11 +9,17 @@ import type {
 } from "../types";
 import { MockProvider } from "../mock/mock-provider";
 import {
+  BASE_SERIES,
   parseQuotesResponse,
   parseSearchResponse,
   parseTimeSeriesResponse,
   rangeToInterval,
+  sliceForRange,
 } from "./map";
+import { CreditLimiter } from "./limiter";
+
+/** Longest a single chart request will wait for rate-limit credits. */
+const MAX_WAIT_MS = 20_000;
 
 /**
  * Live market data from Twelve Data (https://twelvedata.com) — real exchange
@@ -30,6 +36,10 @@ export class TwelveDataProvider implements MarketDataProvider {
 
   private readonly base = "https://api.twelvedata.com";
   private readonly news = new MockProvider();
+  /** One limiter per key, shared by every request on this server instance. */
+  private readonly limiter = new CreditLimiter(8, 60_000);
+  /** Downloaded base series, keyed `${interval}|${symbol}`. */
+  private readonly series = new Map<string, { candles: Candle[]; expires: number }>();
 
   constructor(private readonly apiKey: string) {}
 
@@ -59,20 +69,86 @@ export class TwelveDataProvider implements MarketDataProvider {
     return parseQuotesResponse(json, uniq);
   }
 
+  /**
+   * Candles under the free tier's 8-credits/minute cap (1 credit per symbol):
+   * timeframes are cut from shared base series that are reused for their TTL,
+   * and downloads are batched and throttled by `limiter`. If the budget can't
+   * cover every symbol within MAX_WAIT_MS, the rest are simply left out — the
+   * caller treats them as "not loaded yet" and retries, never as zero.
+   */
   async getCandles(symbols: string[], range: RangeKey): Promise<Record<string, Candle[]>> {
     const uniq = TwelveDataProvider.clean(symbols);
     if (uniq.length === 0) return {};
     const { interval, outputsize } = rangeToInterval(range);
-    const json = (await this.get("/time_series", {
-      symbol: uniq.join(","),
-      interval,
-      outputsize,
-      order: "desc",
-    })) as { status?: string; message?: string };
-    if (json && json.status === "error") {
-      throw new Error(json.message || "Twelve Data time_series request failed");
+    const ttl = BASE_SERIES[interval].ttlMs;
+
+    const base: Record<string, Candle[]> = {};
+    const missing: string[] = [];
+    for (const sym of uniq) {
+      const hit = this.series.get(`${interval}|${sym}`);
+      if (hit && hit.expires > Date.now()) base[sym] = hit.candles;
+      else missing.push(sym);
     }
-    return parseTimeSeriesResponse(json, uniq);
+
+    const started = Date.now();
+    let firstError: unknown = null;
+    while (missing.length) {
+      const batch = missing.splice(0, Math.min(this.limiter.perWindow, missing.length));
+      if (!(await this.acquire(batch.length, started))) break;
+      try {
+        const json = (await this.get("/time_series", {
+          symbol: batch.join(","),
+          interval,
+          outputsize,
+          order: "desc",
+        })) as { status?: string; message?: string; code?: number };
+        if (json && json.status === "error") {
+          if (json.code === 429) this.limiter.block(Date.now());
+          throw new Error(json.message || "Twelve Data time_series request failed");
+        }
+        const parsed = parseTimeSeriesResponse(json, batch);
+        for (const sym of batch) {
+          const raw = (batch.length === 1 ? json : (json as Record<string, unknown>)[sym]) as
+            | { status?: string; code?: number }
+            | undefined;
+          if (raw?.status === "error" && raw.code === 429) {
+            this.limiter.block(Date.now()); // per-symbol rate limit: retry later, don't cache
+            continue;
+          }
+          // Cache empty results too (unknown/delisted ticker) so a bad symbol
+          // doesn't spend a credit on every chart load.
+          const candles = parsed[sym] ?? [];
+          this.series.set(`${interval}|${sym}`, { candles, expires: Date.now() + ttl });
+          base[sym] = candles;
+        }
+      } catch (e) {
+        if (e instanceof Error && /HTTP 429/.test(e.message)) this.limiter.block(Date.now());
+        firstError ??= e;
+        break;
+      }
+    }
+
+    // Nothing at all to return → surface the error so the cache layer can
+    // serve stale data (or the route can report it).
+    if (Object.keys(base).length === 0 && firstError) throw firstError;
+
+    const out: Record<string, Candle[]> = {};
+    for (const [sym, candles] of Object.entries(base)) out[sym] = sliceForRange(candles, range);
+    return out;
+  }
+
+  /** Waits (up to MAX_WAIT_MS since `started`) for `n` credits, then claims them. */
+  private async acquire(n: number, started: number): Promise<boolean> {
+    for (;;) {
+      const now = Date.now();
+      const wait = this.limiter.waitFor(n, now);
+      if (wait === 0) {
+        this.limiter.take(n, now);
+        return true;
+      }
+      if (now + wait - started > MAX_WAIT_MS) return false;
+      await new Promise((r) => setTimeout(r, wait + 50));
+    }
   }
 
   async searchSymbols(query: string): Promise<SymbolInfo[]> {

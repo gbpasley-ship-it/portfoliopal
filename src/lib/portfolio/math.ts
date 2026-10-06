@@ -84,27 +84,49 @@ export function summarize(positions: Position[]): PortfolioSummary {
 
 /**
  * Build a portfolio value series by summing shares × close across symbols at
- * each aligned time step. All candle arrays are expected to share one time grid
- * (same range config); we align by index and guard on the shortest array.
+ * each timestamp that EVERY symbol has a bar for. Matching on timestamps (not
+ * array position) keeps holdings in step when their histories differ — a
+ * recent IPO, a missing bar, or one series downloaded a few minutes later than
+ * the rest.
+ *
+ * Every symbol with shares must have candles. If any is missing (not loaded
+ * yet, or rate-limited), this returns [] rather than a series that silently
+ * leaves part of the portfolio out — a chart of 7 of your 10 holdings would
+ * show the wrong value and the wrong change.
  */
 export function portfolioSeries(
   sharesBySymbol: Record<string, number>,
   candlesBySymbol: Record<string, Candle[]>,
 ): SeriesPoint[] {
-  const symbols = Object.keys(sharesBySymbol).filter(
-    (s) => (candlesBySymbol[s]?.length ?? 0) > 0 && sharesBySymbol[s] !== 0,
-  );
+  const symbols = Object.keys(sharesBySymbol).filter((s) => sharesBySymbol[s] !== 0);
   if (symbols.length === 0) return [];
-  const len = Math.min(...symbols.map((s) => candlesBySymbol[s].length));
+  if (symbols.some((s) => (candlesBySymbol[s]?.length ?? 0) === 0)) return [];
+  const closes = symbols.map((s) => new Map(candlesBySymbol[s].map((c) => [c.t, c.c])));
   const points: SeriesPoint[] = [];
-  for (let i = 0; i < len; i++) {
+  for (const { t } of candlesBySymbol[symbols[0]]) {
     let value = 0;
-    for (const s of symbols) {
-      value += candlesBySymbol[s][i].c * sharesBySymbol[s];
+    let complete = true;
+    for (let k = 0; k < symbols.length; k++) {
+      const close = closes[k].get(t);
+      if (close === undefined) {
+        complete = false;
+        break;
+      }
+      value += close * sharesBySymbol[symbols[k]];
     }
-    points.push({ t: candlesBySymbol[symbols[0]][i].t, value });
+    if (complete) points.push({ t, value });
   }
-  return points;
+  return points.sort((a, b) => a.t - b.t);
+}
+
+/** Symbols that still need candles before the portfolio chart can be drawn. */
+export function missingCandleSymbols(
+  sharesBySymbol: Record<string, number>,
+  candlesBySymbol: Record<string, Candle[]>,
+): string[] {
+  return Object.keys(sharesBySymbol).filter(
+    (s) => sharesBySymbol[s] !== 0 && (candlesBySymbol[s]?.length ?? 0) === 0,
+  );
 }
 
 export function windowReturn(series: SeriesPoint[]): WindowReturn {

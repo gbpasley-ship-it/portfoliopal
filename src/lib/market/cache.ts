@@ -19,7 +19,10 @@ import type {
  * in-memory; shared across all users of this server; resets on redeploy.
  */
 const QUOTE_TTL = 30_000; // 30s — Finnhub is real-time and 60/min, so keep fresh
-const CANDLE_TTL = 30 * 60_000; // 30 min — protect Twelve Data's tight daily cap hard
+// 1 min. Twelve Data's credit budget is protected inside TwelveDataProvider
+// (shared base series with per-interval TTLs + a rate limiter); a long TTL here
+// would just make the short timeframes (5M, 10M…) stale.
+const CANDLE_TTL = 60_000;
 const NEWS_TTL = 10 * 60_000; // 10 min
 const PROFILE_TTL = 6 * 60 * 60_000; // 6h — names/sectors/earnings change rarely
 
