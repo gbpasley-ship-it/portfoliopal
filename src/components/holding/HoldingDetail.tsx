@@ -40,8 +40,8 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
   const quote = quotesState.data?.quotes?.[sym];
   // Only candles for the range on screen (not the previous one while loading).
   const candles = useMemo(
-    () => (candlesState.data?.range === debouncedRange ? (candlesState.data?.candles?.[sym] ?? []) : []),
-    [candlesState.data, sym, debouncedRange],
+    () => (candlesState.data?.range === range ? (candlesState.data?.candles?.[sym] ?? []) : []),
+    [candlesState.data, sym, range],
   );
   const news = newsState.data?.articles;
   const profile = profileState.data?.profiles?.[sym] ?? null;
@@ -146,7 +146,7 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
               emptyMessage={
                 candlesState.error
                   ? "Chart data is catching up (free-tier rate limit) — retrying…"
-                  : !candlesState.data && quotesReady
+                  : candlesState.data?.range !== range && quotesReady
                     ? "Loading chart…"
                     : undefined
               }

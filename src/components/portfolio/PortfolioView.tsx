@@ -66,8 +66,8 @@ export function PortfolioView() {
   // Only use candles for the range on screen — while a new range loads (or if
   // it fails), don't keep drawing the previous range under the new label.
   const candles = useMemo(
-    () => (candlesState.data?.range === debouncedRange ? (candlesState.data?.candles ?? {}) : {}),
-    [candlesState.data, debouncedRange],
+    () => (candlesState.data?.range === range ? (candlesState.data?.candles ?? {}) : {}),
+    [candlesState.data, range],
   );
   const profiles: Record<string, CompanyProfile | null> = useMemo(
     () => profilesState.data?.profiles ?? {},
@@ -97,18 +97,22 @@ export function PortfolioView() {
     );
   }, [holdings, quotes]);
   const series = useMemo(() => portfolioSeries(chartShares, candles), [chartShares, candles]);
+  const candlesForRange = candlesState.data?.range === range;
   const chartMissing = useMemo(
-    () => (candlesState.data ? missingCandleSymbols(chartShares, candles) : []),
-    [chartShares, candles, candlesState.data],
+    () => (candlesForRange ? missingCandleSymbols(chartShares, candles) : []),
+    [chartShares, candles, candlesForRange],
   );
   // Free-tier chart data arrives in batches; while holdings are still missing,
   // check back sooner than the normal 60s poll.
+  // Also retry when the request for this range failed outright (e.g. a 429).
   const reloadCandles = candlesState.reload;
+  const candlesStalled =
+    chartMissing.length > 0 || (!candlesForRange && !candlesState.loading && candlesState.error !== null);
   useEffect(() => {
-    if (chartMissing.length === 0) return;
+    if (!candlesStalled) return;
     const id = setTimeout(reloadCandles, 15_000);
     return () => clearTimeout(id);
-  }, [chartMissing.length, reloadCandles, candlesState.data]);
+  }, [candlesStalled, reloadCandles, candlesState.data, candlesState.loading]);
   const windowRet = useMemo(() => windowReturn(series), [series]);
 
   const insights = useMemo(
@@ -167,7 +171,7 @@ export function PortfolioView() {
       ? `Loading chart data… ${chartTotal - chartMissing.length} of ${chartTotal} holdings ready`
       : candlesState.error
         ? "Chart data is catching up (free-tier rate limit) — retrying…"
-        : !candlesState.data && quotesReady
+        : !candlesForRange && quotesReady
           ? "Loading chart…"
           : undefined;
 
