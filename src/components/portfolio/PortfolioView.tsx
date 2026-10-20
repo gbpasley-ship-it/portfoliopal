@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import { useJson } from "@/hooks/useJson";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -24,6 +24,10 @@ import { TimeframeTabs } from "@/components/TimeframeTabs";
 import { HoldingsTable } from "./HoldingsTable";
 import { AddHoldingDialog } from "./AddHoldingDialog";
 import { ImportHoldingsDialog } from "./ImportHoldingsDialog";
+import { SinceLastVisitDialog } from "./SinceLastVisitDialog";
+import { PortfolioHealthCard } from "@/components/analysis/PortfolioHealthCard";
+import { loadVisitSnapshot, saveVisitSnapshot } from "@/lib/portfolio/storage";
+import { compareToSnapshot, shouldShowSummary, snapshotFrom } from "@/lib/portfolio/since-last";
 import { ManageHoldingsDialog } from "./ManageHoldingsDialog";
 import { EmptyState } from "./EmptyState";
 import { InsightsPanel } from "@/components/insights/InsightsPanel";
@@ -125,6 +129,30 @@ export function PortfolioView() {
       }),
     [positions, summary, profiles, now],
   );
+
+  // "Since you last checked": compare with the prices saved on the last visit.
+  const [prevVisit] = useState(() => loadVisitSnapshot());
+  const [sinceDismissed, setSinceDismissed] = useState(false);
+  const livePrices = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const [sym, q] of Object.entries(quotes)) if (Number.isFinite(q?.price)) out[sym] = q.price;
+    return out;
+  }, [quotes]);
+  const sinceSummary = useMemo(() => {
+    if (sinceDismissed || !quotesReady || holdings.length === 0 || !prevVisit) return null;
+    if (!shouldShowSummary(prevVisit, now)) return null;
+    const s = compareToSnapshot(prevVisit, sharesBySymbol(holdings), livePrices);
+    return s.movers.length > 0 ? s : null;
+  }, [sinceDismissed, quotesReady, holdings, prevVisit, now, livePrices]);
+  // While the pop-up isn't showing, keep "last checked" current as prices refresh.
+  useEffect(() => {
+    if (sinceSummary || !quotesReady || holdings.length === 0) return;
+    saveVisitSnapshot(snapshotFrom(livePrices, Date.now()));
+  }, [sinceSummary, quotesReady, holdings.length, livePrices]);
+  const dismissSince = useCallback(() => {
+    saveVisitSnapshot(snapshotFrom(livePrices, Date.now()));
+    setSinceDismissed(true);
+  }, [livePrices]);
 
   if (!ready) {
     return <ViewSkeleton />;
@@ -265,6 +293,7 @@ export function PortfolioView() {
 
         {/* Right: insights + macro news */}
         <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
+          <PortfolioHealthCard holdings={holdings} />
           <InsightsPanel insights={insights} />
           <MarketSnapshot />
         </div>
@@ -278,6 +307,9 @@ export function PortfolioView() {
         hasExisting={holdings.length > 0}
         onImport={importHoldings}
       />
+      {sinceSummary && (
+        <SinceLastVisitDialog summary={sinceSummary} symbols={symbols} profiles={profiles} onClose={dismissSince} />
+      )}
       <ManageHoldingsDialog
         open={manageOpen}
         onClose={() => setManageOpen(false)}

@@ -7,6 +7,7 @@ import { DemoBadge } from "@/components/ui/DemoBadge";
 
 const NAV = [
   { href: "/", label: "Portfolio" },
+  { href: "/analysis", label: "Analysis" },
   { href: "/news", label: "News" },
   { href: "/learn", label: "Learn" },
 ];

@@ -42,6 +42,9 @@ src/lib/assistant/      AI assistant seam. getAssistant() picks Claude vs Null.
 src/lib/portfolio/      Pure portfolio math (cost basis, P&L, weights, series)
   math.ts               ← unit-tested; keep it pure (no IO, no globals)
   import.ts             CSV / screenshot-result → reviewable rows (pure, tested)
+  analytics.ts          Diversification score + Sharpe/Sortino/vol/drawdown/beta,
+                        risk contribution, correlations (pure, tested)
+  since-last.ts         "Since you last checked" comparison + plain-English summary
   storage.ts            localStorage persistence (client only)
 src/lib/insights/       InsightEngine interface + RuleBasedInsightEngine
 src/lib/news/match.ts   Which companies a story names (ticker/name) → company-news
@@ -66,6 +69,15 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
   specific, attributable news events — keep mock headlines generic.
 - **Holdings stay in the browser.** No server persistence, no account linking in
   v1. If that changes, update onboarding copy about what's stored.
+- **Analytics are a labeled hypothetical.** Ratios use the past year of daily
+  prices for TODAY's holdings ("as if held all year"), a fixed 4% risk-free rate
+  (`RISK_FREE_RATE`), SPY as benchmark; annualization uses the measured
+  periods/year (`periodsPerYearOf`), not an assumed 252. The method note
+  (`METHOD_NOTE`) + `NOT_ADVICE` must stay on any surface showing them.
+  Diversification "looks through" broad index funds (`BROAD_MARKET_FUNDS`).
+- **"Since you last checked"** compares a browser-only price snapshot
+  (`perch.lastVisit.v1`) after a 3h+ gap; holdings added since are listed, not
+  counted as gains.
 - **Imports are reviewed, never trusted.** CSV is parsed in the browser; every
   imported row lands in an editable review table. Unknown numbers stay blank
   ("needs input") — never guessed — and Import is blocked until they're fixed.
