@@ -25,7 +25,7 @@ import { HoldingsTable } from "./HoldingsTable";
 import { AddHoldingDialog } from "./AddHoldingDialog";
 import { ImportHoldingsDialog } from "./ImportHoldingsDialog";
 import { SinceLastVisitDialog } from "./SinceLastVisitDialog";
-import { PortfolioHealthCard } from "@/components/analysis/PortfolioHealthCard";
+import { AnalysisSummaryCard } from "@/components/analysis/AnalysisSummaryCard";
 import { loadVisitSnapshot, saveVisitSnapshot } from "@/lib/portfolio/storage";
 import { compareToSnapshot, shouldShowSummary, snapshotFrom } from "@/lib/portfolio/since-last";
 import { ManageHoldingsDialog } from "./ManageHoldingsDialog";
@@ -293,7 +293,7 @@ export function PortfolioView() {
 
         {/* Right: insights + macro news */}
         <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
-          <PortfolioHealthCard holdings={holdings} />
+          <AnalysisSummaryCard holdings={holdings} />
           <InsightsPanel insights={insights} />
           <MarketSnapshot />
         </div>
