@@ -2,6 +2,7 @@
 
 import type { Holding } from "./types";
 import type { VisitSnapshot } from "./since-last";
+import { isValidHolding } from "./backup";
 
 /**
  * Manual-entry v1: holdings live in the browser (localStorage), not on a
@@ -15,20 +16,6 @@ export function newId(): string {
     return crypto.randomUUID();
   }
   return `h_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function isValidHolding(value: unknown): value is Holding {
-  if (!value || typeof value !== "object") return false;
-  const h = value as Record<string, unknown>;
-  return (
-    typeof h.id === "string" &&
-    typeof h.symbol === "string" &&
-    typeof h.shares === "number" &&
-    Number.isFinite(h.shares) &&
-    typeof h.entryPrice === "number" &&
-    Number.isFinite(h.entryPrice) &&
-    typeof h.entryDate === "string"
-  );
 }
 
 export function loadHoldings(): Holding[] {
@@ -48,6 +35,7 @@ export function saveHoldings(holdings: Holding[]): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(holdings));
+    window.localStorage.setItem(CHANGED_KEY, String(Date.now()));
   } catch {
     // storage full / unavailable — non-fatal for a demo
   }
@@ -78,6 +66,50 @@ export function saveVisitSnapshot(snapshot: VisitSnapshot): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(VISIT_KEY, JSON.stringify(snapshot));
+  } catch {
+    // non-fatal
+  }
+}
+
+/** Backup bookkeeping: when holdings last changed, last backup, reminder snooze. */
+const CHANGED_KEY = "perch.holdingsChangedAt.v1";
+const BACKUP_KEY = "perch.lastBackupAt.v1";
+const SNOOZE_KEY = "perch.backupSnoozedUntil.v1";
+
+export interface BackupMeta {
+  holdingsChangedAt: number | null;
+  lastBackupAt: number | null;
+  snoozedUntil: number | null;
+}
+
+function readNum(key: string): number | null {
+  try {
+    const v = Number(window.localStorage.getItem(key));
+    return Number.isFinite(v) && v > 0 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadBackupMeta(): BackupMeta {
+  if (typeof window === "undefined") return { holdingsChangedAt: null, lastBackupAt: null, snoozedUntil: null };
+  return { holdingsChangedAt: readNum(CHANGED_KEY), lastBackupAt: readNum(BACKUP_KEY), snoozedUntil: readNum(SNOOZE_KEY) };
+}
+
+export function markBackedUp(at: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(BACKUP_KEY, String(at));
+    window.localStorage.removeItem(SNOOZE_KEY);
+  } catch {
+    // non-fatal
+  }
+}
+
+export function snoozeBackupReminder(until: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SNOOZE_KEY, String(until));
   } catch {
     // non-fatal
   }

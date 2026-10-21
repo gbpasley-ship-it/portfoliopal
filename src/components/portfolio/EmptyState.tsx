@@ -5,10 +5,12 @@ import { Logo } from "@/components/ui/Logo";
 export function EmptyState({
   onAdd,
   onImport,
+  onRestore,
   onLoadSample,
 }: {
   onAdd: () => void;
   onImport: () => void;
+  onRestore: () => void;
   onLoadSample: () => void;
 }) {
   return (
@@ -41,6 +43,9 @@ export function EmptyState({
           Load a sample portfolio
         </button>
       </div>
+      <button onClick={onRestore} className="mt-3 text-xs font-medium text-[color:var(--color-brand)] hover:underline">
+        Moving from another browser or device? Restore a backup
+      </button>
       <p className="mt-5 text-[11px] leading-relaxed text-[color:var(--color-faint)]">
         Your holdings are stored only in this browser. No account, no linking. (Screenshot import
         sends the image to our AI to read it; it isn&apos;t stored.)

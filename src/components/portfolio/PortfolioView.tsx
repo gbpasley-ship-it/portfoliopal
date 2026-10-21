@@ -25,8 +25,15 @@ import { HoldingsTable } from "./HoldingsTable";
 import { AddHoldingDialog } from "./AddHoldingDialog";
 import { ImportHoldingsDialog } from "./ImportHoldingsDialog";
 import { SinceLastVisitDialog } from "./SinceLastVisitDialog";
+import { BackupDialog } from "./BackupDialog";
+import { BACKUP_REMINDER_DAYS, needsBackupReminder } from "@/lib/portfolio/backup";
 import { AnalysisSummaryCard } from "@/components/analysis/AnalysisSummaryCard";
-import { loadVisitSnapshot, saveVisitSnapshot } from "@/lib/portfolio/storage";
+import {
+  loadBackupMeta,
+  loadVisitSnapshot,
+  saveVisitSnapshot,
+  snoozeBackupReminder,
+} from "@/lib/portfolio/storage";
 import { compareToSnapshot, shouldShowSummary, snapshotFrom } from "@/lib/portfolio/since-last";
 import { ManageHoldingsDialog } from "./ManageHoldingsDialog";
 import { EmptyState } from "./EmptyState";
@@ -35,14 +42,24 @@ import { MarketSnapshot } from "@/components/news/MarketSnapshot";
 import { Delta } from "@/components/ui/Delta";
 
 export function PortfolioView() {
-  const { holdings, ready, addHolding, updateHolding, removeHolding, importHoldings, loadSample, clearAll } =
+  const { holdings, ready, addHolding, updateHolding, removeHolding, importHoldings, replaceAll, loadSample, clearAll } =
     usePortfolio();
   const [range, setRange] = useState<RangeKey>("1D");
   const [scrub, setScrub] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   const [now] = useState(() => Date.now());
+  // Re-read backup bookkeeping whenever holdings change or the dialog closes.
+  const [backupTick, setBackupTick] = useState(0);
+  const backupMeta = useMemo(() => loadBackupMeta(), [holdings, backupOpen, backupTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showBackupReminder =
+    ready && needsBackupReminder({ holdingsCount: holdings.length, ...backupMeta, now });
+  const snoozeBackup = () => {
+    snoozeBackupReminder(now + BACKUP_REMINDER_DAYS * 86_400_000);
+    setBackupTick((t) => t + 1);
+  };
 
   const symbols = useMemo(() => uniqueSymbols(holdings).sort(), [holdings]);
   const symbolQuery = symbols.join(",");
@@ -164,8 +181,10 @@ export function PortfolioView() {
         <EmptyState
           onAdd={() => setDialogOpen(true)}
           onImport={() => setImportOpen(true)}
+          onRestore={() => setBackupOpen(true)}
           onLoadSample={loadSample}
         />
+        {backupOpen && <BackupDialog holdings={holdings} onRestore={replaceAll} onClose={() => setBackupOpen(false)} />}
         <AddHoldingDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addHolding} />
         {/* key flips on each open, so every import starts with fresh state. */}
         <ImportHoldingsDialog
@@ -259,6 +278,21 @@ export function PortfolioView() {
             <TimeframeTabs value={range} onChange={setRange} />
           </div>
 
+          {showBackupReminder && (
+            <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-2 text-xs text-[color:var(--color-muted)]">
+              <span className="min-w-0 flex-1">
+                Your holdings live only in this browser.{" "}
+                {backupMeta.lastBackupAt ? "They've changed since your last backup." : "Download a backup so clearing browser data can't wipe them."}
+              </span>
+              <button onClick={() => setBackupOpen(true)} className="font-semibold text-[color:var(--color-brand)] hover:underline">
+                Back up now
+              </button>
+              <button onClick={snoozeBackup} className="text-[color:var(--color-faint)] hover:text-[color:var(--color-text)]">
+                Not now
+              </button>
+            </div>
+          )}
+
           <div className="mt-6 flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-[color:var(--color-text)]">
               Holdings <span className="text-[color:var(--color-faint)]">({positions.length})</span>
@@ -287,6 +321,10 @@ export function PortfolioView() {
             <button onClick={() => setManageOpen(true)} className="hover:text-[color:var(--color-text)]">
               Manage holdings
             </button>
+            <span aria-hidden="true">·</span>
+            <button onClick={() => setBackupOpen(true)} className="hover:text-[color:var(--color-text)]">
+              Backup &amp; restore
+            </button>
             {quotesState.error && <span className="text-[color:var(--color-down)]">Data error: {quotesState.error}</span>}
           </div>
         </div>
@@ -307,6 +345,7 @@ export function PortfolioView() {
         hasExisting={holdings.length > 0}
         onImport={importHoldings}
       />
+      {backupOpen && <BackupDialog holdings={holdings} onRestore={replaceAll} onClose={() => setBackupOpen(false)} />}
       {sinceSummary && (
         <SinceLastVisitDialog summary={sinceSummary} symbols={symbols} profiles={profiles} onClose={dismissSince} />
       )}

@@ -16,6 +16,8 @@ export interface PortfolioApi {
   removeHolding: (id: string) => void;
   /** Bulk add (or replace everything with) imported holdings. */
   importHoldings: (rows: Omit<Holding, "id">[], mode: "add" | "replace") => void;
+  /** Replace every holding exactly (restore from backup — ids preserved). */
+  replaceAll: (holdings: Holding[]) => void;
   loadSample: () => void;
   clearAll: () => void;
 }
@@ -66,6 +68,13 @@ export function usePortfolio(): PortfolioApi {
     [commit],
   );
 
+  const replaceAll = useCallback(
+    (next: Holding[]) => {
+      setHoldings(commit(next.map((h) => ({ ...h }))));
+    },
+    [commit],
+  );
+
   const loadSample = useCallback(() => {
     setHoldings(commit(sampleHoldings()));
   }, [commit]);
@@ -74,5 +83,5 @@ export function usePortfolio(): PortfolioApi {
     setHoldings(commit([]));
   }, [commit]);
 
-  return { holdings, ready, seeded, addHolding, updateHolding, removeHolding, importHoldings, loadSample, clearAll };
+  return { holdings, ready, seeded, addHolding, updateHolding, removeHolding, importHoldings, replaceAll, loadSample, clearAll };
 }
