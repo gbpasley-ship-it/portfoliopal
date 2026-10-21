@@ -56,3 +56,16 @@ describe("candle / quote consistency", () => {
     }
   });
 });
+
+describe("nextEarnings (demo)", () => {
+  it("always lands on a weekday", async () => {
+    const { nextEarnings } = await import("./price-model");
+    const start = Date.parse("2026-10-21T15:00:00Z");
+    for (const sym of ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "JNJ", "XYZ", "ABC"]) {
+      for (let d = 0; d < 7; d++) {
+        const day = new Date(nextEarnings(sym, start + d * 86_400_000)).getDay();
+        expect([0, 6]).not.toContain(day);
+      }
+    }
+  });
+});

@@ -106,6 +106,8 @@ export function nextEarnings(symbol: string, now = Date.now()): number {
   const r = mulberry32(hashStr(symbol + "|earnings"));
   const daysOut = Math.floor(r() * 88) + 1; // 1–88 days out
   const d = new Date(now + daysOut * 24 * 60 * 60 * 1000);
+  // Companies report on trading days: roll a Sat/Sun date forward to Monday.
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
   d.setHours(16, 30, 0, 0); // after the close
   return d.getTime();
 }

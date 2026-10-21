@@ -64,6 +64,24 @@ export interface SymbolInfo {
   exchange?: string;
 }
 
+/** One scheduled or reported earnings release. */
+export interface EarningsEvent {
+  symbol: string;
+  /** exchange calendar date, "YYYY-MM-DD" */
+  date: string;
+  /** when on that day: before market open, after close, during market hours, or unknown */
+  hour: "bmo" | "amc" | "dmh" | "";
+  /** analyst consensus EPS estimate, when the vendor provides one */
+  epsEstimate?: number;
+  /** reported EPS (only after the release) */
+  epsActual?: number;
+  revenueEstimate?: number;
+  revenueActual?: number;
+  /** fiscal quarter/year the release covers */
+  quarter?: number;
+  year?: number;
+}
+
 export interface CompanyProfile extends SymbolInfo {
   /** ms epoch of the next scheduled earnings report, if known */
   nextEarnings?: number;

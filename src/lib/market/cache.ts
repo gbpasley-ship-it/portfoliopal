@@ -3,6 +3,7 @@ import type { MarketDataProvider } from "./provider";
 import type {
   Candle,
   CompanyProfile,
+  EarningsEvent,
   NewsArticle,
   Quote,
   RangeKey,
@@ -44,6 +45,7 @@ export class CachedProvider implements MarketDataProvider {
   private candleCache = new Map<string, Entry<Candle[]>>();
   private newsCache = new Map<string, Entry<NewsArticle[]>>();
   private profileCache = new Map<string, Entry<CompanyProfile | null>>();
+  private earningsCache = new Map<string, Entry<EarningsEvent[]>>();
 
   constructor(private readonly inner: MarketDataProvider) {
     this.id = inner.id;
@@ -152,6 +154,22 @@ export class CachedProvider implements MarketDataProvider {
 
   searchSymbols(query: string): Promise<SymbolInfo[]> {
     return this.inner.searchSymbols(query); // user-typed, low volume — no cache
+  }
+
+  /** Earnings dates change rarely — same 6h TTL as profiles; stale on error. */
+  async getEarnings(symbol: string): Promise<EarningsEvent[]> {
+    const sym = symbol.trim().toUpperCase();
+    const now = Date.now();
+    const hit = this.earningsCache.get(sym);
+    if (hit && hit.expires > now) return hit.value;
+    try {
+      const value = await this.inner.getEarnings(sym);
+      this.earningsCache.set(sym, { value, expires: now + PROFILE_TTL });
+      return value;
+    } catch (err) {
+      if (hit) return hit.value;
+      throw err;
+    }
   }
 
   async getProfile(symbol: string): Promise<CompanyProfile | null> {

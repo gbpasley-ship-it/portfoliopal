@@ -3,12 +3,13 @@ import type { MarketDataProvider } from "../provider";
 import type {
   Candle,
   CompanyProfile,
+  EarningsEvent,
   NewsArticle,
   Quote,
   RangeKey,
   SymbolInfo,
 } from "../types";
-import { isFinanceStory, mapNews, mapProfile, mapQuote, mapSearch, nextEarningsFrom } from "./map";
+import { isFinanceStory, mapEarnings, mapNews, mapProfile, mapQuote, mapSearch, nextEarningsFrom } from "./map";
 
 /**
  * Finnhub (https://finnhub.io) — free tier: 60 calls/min, no tight daily cap,
@@ -126,6 +127,14 @@ export class FinnhubProvider implements MarketDataProvider {
     if (!q) return [];
     const json = await this.get("/search", { q });
     return mapSearch(json);
+  }
+
+  async getEarnings(symbol: string): Promise<EarningsEvent[]> {
+    const sym = symbol.trim().toUpperCase();
+    if (!sym) return [];
+    const now = Date.now();
+    const json = await this.get("/calendar/earnings", { symbol: sym, from: ymd(now - 30 * DAY), to: ymd(now + 90 * DAY) });
+    return mapEarnings(json, sym);
   }
 
   async getProfile(symbol: string): Promise<CompanyProfile | null> {

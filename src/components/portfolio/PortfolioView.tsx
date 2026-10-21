@@ -26,6 +26,7 @@ import { AddHoldingDialog } from "./AddHoldingDialog";
 import { ImportHoldingsDialog } from "./ImportHoldingsDialog";
 import { SinceLastVisitDialog } from "./SinceLastVisitDialog";
 import { BackupDialog } from "./BackupDialog";
+import { EarningsCard } from "./EarningsCard";
 import { BACKUP_REMINDER_DAYS, needsBackupReminder } from "@/lib/portfolio/backup";
 import { AnalysisSummaryCard } from "@/components/analysis/AnalysisSummaryCard";
 import {
@@ -109,6 +110,11 @@ export function PortfolioView() {
     [holdings, quotes, names],
   );
   const summary = useMemo(() => summarize(positions), [positions]);
+  const weights = useMemo(() => {
+    const out: Record<string, number> = {};
+    if (summary.marketValue > 0) for (const p of positions) if (Number.isFinite(p.marketValue)) out[p.symbol] = p.marketValue / summary.marketValue;
+    return out;
+  }, [positions, summary.marketValue]);
   // The chart covers holdings with a known price; an unknown ticker (no quote)
   // can't be valued, so it mustn't block the chart forever.
   const chartShares = useMemo(() => {
@@ -332,6 +338,7 @@ export function PortfolioView() {
         {/* Right: insights + macro news */}
         <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
           <AnalysisSummaryCard holdings={holdings} />
+          <EarningsCard symbols={symbols} weights={weights} />
           <InsightsPanel insights={insights} />
           <MarketSnapshot />
         </div>

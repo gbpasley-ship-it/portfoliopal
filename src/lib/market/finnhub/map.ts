@@ -1,4 +1,4 @@
-import type { CompanyProfile, NewsArticle, NewsSentiment, Quote, SymbolInfo } from "../types";
+import type { CompanyProfile, EarningsEvent, NewsArticle, NewsSentiment, Quote, SymbolInfo } from "../types";
 
 /**
  * Pure mappers between Finnhub JSON and our domain types. Kept separate from the
@@ -135,6 +135,40 @@ export function mapProfile(
 }
 
 /** Finnhub /calendar/earnings → next earnings date at/after `now`. */
+/**
+ * Finnhub /calendar/earnings → events for one symbol. Rows look like
+ * { date: "2026-10-29", hour: "amc", epsEstimate: 1.62, epsActual: null,
+ *   revenueEstimate: …, quarter: 4, year: 2026, symbol: "AAPL" }.
+ * Unknown/blank numbers stay undefined (never 0).
+ */
+export function mapEarnings(json: Json, symbol: string): EarningsEvent[] {
+  const cal = json?.earningsCalendar;
+  if (!Array.isArray(cal)) return [];
+  const sym = symbol.toUpperCase();
+  const out: EarningsEvent[] = [];
+  const seen = new Set<string>();
+  for (const e of cal) {
+    if (typeof e?.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
+    if (typeof e.symbol === "string" && e.symbol.toUpperCase() !== sym) continue;
+    if (seen.has(e.date)) continue;
+    seen.add(e.date);
+    const hour = e.hour === "bmo" || e.hour === "amc" || e.hour === "dmh" ? e.hour : "";
+    const n = (v: unknown) => num(v) ?? undefined;
+    out.push({
+      symbol: sym,
+      date: e.date,
+      hour,
+      epsEstimate: n(e.epsEstimate),
+      epsActual: n(e.epsActual),
+      revenueEstimate: n(e.revenueEstimate),
+      revenueActual: n(e.revenueActual),
+      quarter: n(e.quarter),
+      year: n(e.year),
+    });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function nextEarningsFrom(json: Json, now = Date.now()): number | undefined {
   const cal = json?.earningsCalendar;
   if (!Array.isArray(cal)) return undefined;

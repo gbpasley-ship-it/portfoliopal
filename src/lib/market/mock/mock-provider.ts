@@ -2,6 +2,7 @@ import type { MarketDataProvider } from "../provider";
 import type {
   Candle,
   CompanyProfile,
+  EarningsEvent,
   NewsArticle,
   Quote,
   RangeKey,
@@ -68,10 +69,19 @@ export class MockProvider implements MarketDataProvider {
     return searchUniverse(query);
   }
 
+  /** Demo: the same deterministic next-earnings date the profile shows; no invented EPS numbers. */
+  async getEarnings(symbol: string): Promise<EarningsEvent[]> {
+    const sym = symbol.trim().toUpperCase();
+    if (!sym || getSymbolInfo(sym).sector === "ETF") return []; // funds don't report earnings
+    const d = new Date(nextEarnings(sym));
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return [{ symbol: sym, date, hour: "amc" }];
+  }
+
   async getProfile(symbol: string): Promise<CompanyProfile | null> {
     const sym = symbol.trim().toUpperCase();
     if (!sym) return null;
     const info = getSymbolInfo(sym);
-    return { ...info, nextEarnings: nextEarnings(sym) };
+    return { ...info, nextEarnings: info.sector === "ETF" ? undefined : nextEarnings(sym) };
   }
 }

@@ -1,6 +1,7 @@
 import type {
   Candle,
   CompanyProfile,
+  EarningsEvent,
   NewsArticle,
   Quote,
   RangeKey,
@@ -31,4 +32,10 @@ export interface MarketDataProvider {
   getMarketNews(opts?: { limit?: number }): Promise<NewsArticle[]>;
   searchSymbols(query: string): Promise<SymbolInfo[]>;
   getProfile(symbol: string): Promise<CompanyProfile | null>;
+  /**
+   * Earnings releases for one symbol, roughly the past month through the next
+   * three months (upcoming dates + recently reported results). Vendors without
+   * earnings data return [] — never invented dates.
+   */
+  getEarnings(symbol: string): Promise<EarningsEvent[]>;
 }

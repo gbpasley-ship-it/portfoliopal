@@ -2,6 +2,7 @@ import type { MarketDataProvider } from "../provider";
 import type {
   Candle,
   CompanyProfile,
+  EarningsEvent,
   NewsArticle,
   Quote,
   RangeKey,
@@ -156,6 +157,11 @@ export class TwelveDataProvider implements MarketDataProvider {
     if (!q) return [];
     const json = await this.get("/symbol_search", { symbol: q, outputsize: 12 });
     return parseSearchResponse(json);
+  }
+
+  /** Twelve Data free tier has no earnings calendar — return nothing rather than invent dates. */
+  async getEarnings(): Promise<EarningsEvent[]> {
+    return [];
   }
 
   async getProfile(symbol: string): Promise<CompanyProfile | null> {

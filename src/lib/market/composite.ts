@@ -3,6 +3,7 @@ import type { MarketDataProvider } from "./provider";
 import type {
   Candle,
   CompanyProfile,
+  EarningsEvent,
   NewsArticle,
   Quote,
   RangeKey,
@@ -50,5 +51,9 @@ export class CompositeProvider implements MarketDataProvider {
   }
   getProfile(symbol: string): Promise<CompanyProfile | null> {
     return this.primary.getProfile(symbol);
+  }
+
+  getEarnings(symbol: string): Promise<EarningsEvent[]> {
+    return this.primary.getEarnings(symbol);
   }
 }

@@ -1,6 +1,7 @@
 import type {
   Candle,
   CompanyProfile,
+  EarningsEvent,
   NewsArticle,
   Quote,
   RangeKey,
@@ -21,6 +22,11 @@ export interface CandlesResponse {
   candles: Record<string, Candle[]>;
   live: boolean;
   error?: string;
+}
+
+export interface EarningsResponse {
+  events: EarningsEvent[];
+  live: boolean;
 }
 
 export interface NewsResponse {

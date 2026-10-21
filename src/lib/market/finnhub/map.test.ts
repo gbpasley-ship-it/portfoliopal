@@ -6,6 +6,7 @@ import {
   mapProfile,
   mapQuote,
   mapSearch,
+  mapEarnings,
   nextEarningsFrom,
 } from "./map";
 
@@ -129,5 +130,32 @@ describe("isFinanceStory", () => {
 
   it("matches whole words only", () => {
     expect(isFinanceStory("Second suspect detained in Downtown oiled-floor case")).toBe(false);
+  });
+});
+
+describe("mapEarnings", () => {
+  it("maps calendar rows, keeps unknown numbers undefined, sorts by date", () => {
+    const ev = mapEarnings(
+      {
+        earningsCalendar: [
+          { date: "2026-10-29", hour: "amc", epsEstimate: 1.62, epsActual: null, revenueEstimate: 1.2e11, quarter: 4, year: 2026, symbol: "AAPL" },
+          { date: "2026-07-30", hour: "amc", epsEstimate: 1.43, epsActual: 1.57, revenueActual: 9.4e10, quarter: 3, year: 2026, symbol: "AAPL" },
+          { date: "2026-10-29", hour: "amc", symbol: "AAPL" }, // duplicate date
+          { date: "2026-11-05", hour: "bmo", symbol: "MSFT" }, // other symbol
+          { date: "soon", symbol: "AAPL" },
+        ],
+      },
+      "aapl",
+    );
+    expect(ev).toEqual([
+      { symbol: "AAPL", date: "2026-07-30", hour: "amc", epsEstimate: 1.43, epsActual: 1.57, revenueEstimate: undefined, revenueActual: 9.4e10, quarter: 3, year: 2026 },
+      { symbol: "AAPL", date: "2026-10-29", hour: "amc", epsEstimate: 1.62, epsActual: undefined, revenueEstimate: 1.2e11, revenueActual: undefined, quarter: 4, year: 2026 },
+    ]);
+  });
+
+  it("treats odd hour values as unknown and survives bad payloads", () => {
+    expect(mapEarnings({ earningsCalendar: [{ date: "2026-10-29", hour: "xyz" }] }, "A")[0].hour).toBe("");
+    expect(mapEarnings(null, "A")).toEqual([]);
+    expect(mapEarnings({}, "A")).toEqual([]);
   });
 });
