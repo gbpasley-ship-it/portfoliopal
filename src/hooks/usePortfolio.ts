@@ -1,87 +1,134 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { hasStoredHoldings, loadHoldings, newId, saveHoldings } from "@/lib/portfolio/storage";
-import { sampleHoldings } from "@/lib/portfolio/sample";
-import type { Holding } from "@/lib/portfolio/types";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { hasStoredPortfolio, loadTrades, newId, saveTrades } from "@/lib/portfolio/storage";
+import { sampleTrades } from "@/lib/portfolio/sample";
+import { computeLedger, holdingsToTrades, type LedgerIssue } from "@/lib/portfolio/ledger";
+import type { Holding, RealizedLot, StockTrade, Trade } from "@/lib/portfolio/types";
 
 export interface PortfolioApi {
+  /** the ledger — source of truth */
+  trades: Trade[];
+  /** open lots DERIVED from trades (FIFO) — what charts, analytics, news… read */
   holdings: Holding[];
+  /** closed lot slices with realized gains */
+  realized: RealizedLot[];
+  /** problems found in the ledger (e.g. selling more than held) */
+  issues: LedgerIssue[];
   /** true once localStorage has been read (avoids SSR/hydration flashes) */
   ready: boolean;
-  /** whether the user has ever saved holdings (distinguishes new vs. empty) */
+  /** whether the user has ever saved a portfolio (distinguishes new vs. empty) */
   seeded: boolean;
-  addHolding: (h: Omit<Holding, "id">) => void;
-  updateHolding: (id: string, patch: Partial<Omit<Holding, "id">>) => void;
-  removeHolding: (id: string) => void;
-  /** Bulk add (or replace everything with) imported holdings. */
+  /** this load converted pre-ledger holdings into opening buy trades */
+  migrated: boolean;
+  addTrade: (t: Omit<StockTrade, "id">) => void;
+  updateTrade: (id: string, patch: Partial<Omit<StockTrade, "id" | "kind">>) => void;
+  removeTrade: (id: string) => void;
+  /** delete every trade in a symbol (removes it from Perch entirely) */
+  removeSymbol: (symbol: string) => void;
+  /** Bulk add (or replace everything with) imported positions, as opening buys. */
   importHoldings: (rows: Omit<Holding, "id">[], mode: "add" | "replace") => void;
-  /** Replace every holding exactly (restore from backup — ids preserved). */
-  replaceAll: (holdings: Holding[]) => void;
+  /** Replace the whole ledger exactly (restore from backup — ids preserved). */
+  replaceTrades: (trades: Trade[]) => void;
   loadSample: () => void;
   clearAll: () => void;
 }
 
 export function usePortfolio(): PortfolioApi {
-  const [holdings, setHoldings] = useState<Holding[]>([]);
+  const [trades, setTrades] = useState<Trade[]>([]);
   const [ready, setReady] = useState(false);
   const [seeded, setSeeded] = useState(false);
+  const [migrated, setMigrated] = useState(false);
 
   useEffect(() => {
-    setHoldings(loadHoldings());
-    setSeeded(hasStoredHoldings());
+    const loaded = loadTrades();
+    setTrades(loaded.trades);
+    setMigrated(loaded.migrated);
+    setSeeded(hasStoredPortfolio());
     setReady(true);
   }, []);
 
-  const commit = useCallback((next: Holding[]) => {
-    saveHoldings(next);
+  const ledger = useMemo(() => computeLedger(trades), [trades]);
+
+  const commit = useCallback((next: Trade[]) => {
+    saveTrades(next);
     setSeeded(true);
     return next;
   }, []);
 
-  const addHolding = useCallback(
-    (h: Omit<Holding, "id">) => {
-      setHoldings((prev) => commit([...prev, { ...h, id: newId() }]));
+  const addTrade = useCallback(
+    (t: Omit<StockTrade, "id">) => {
+      setTrades((prev) => commit([...prev, { ...t, symbol: t.symbol.trim().toUpperCase(), id: newId() }]));
     },
     [commit],
   );
 
-  const updateHolding = useCallback(
-    (id: string, patch: Partial<Omit<Holding, "id">>) => {
-      setHoldings((prev) => commit(prev.map((h) => (h.id === id ? { ...h, ...patch } : h))));
+  const updateTrade = useCallback(
+    (id: string, patch: Partial<Omit<StockTrade, "id" | "kind">>) => {
+      setTrades((prev) =>
+        commit(
+          prev.map((t) =>
+            t.id === id ? { ...t, ...patch, ...(patch.symbol ? { symbol: patch.symbol.trim().toUpperCase() } : {}) } : t,
+          ),
+        ),
+      );
     },
     [commit],
   );
 
-  const removeHolding = useCallback(
+  const removeTrade = useCallback(
     (id: string) => {
-      setHoldings((prev) => commit(prev.filter((x) => x.id !== id)));
+      setTrades((prev) => commit(prev.filter((t) => t.id !== id)));
+    },
+    [commit],
+  );
+
+  const removeSymbol = useCallback(
+    (symbol: string) => {
+      const sym = symbol.trim().toUpperCase();
+      setTrades((prev) => commit(prev.filter((t) => t.symbol.toUpperCase() !== sym)));
     },
     [commit],
   );
 
   const importHoldings = useCallback(
     (rows: Omit<Holding, "id">[], mode: "add" | "replace") => {
-      const added = rows.map((h) => ({ ...h, id: newId() }));
-      setHoldings((prev) => commit(mode === "replace" ? added : [...prev, ...added]));
+      const added = holdingsToTrades(rows.map((h) => ({ ...h, id: newId() })));
+      setTrades((prev) => commit(mode === "replace" ? added : [...prev, ...added]));
     },
     [commit],
   );
 
-  const replaceAll = useCallback(
-    (next: Holding[]) => {
-      setHoldings(commit(next.map((h) => ({ ...h }))));
+  const replaceTrades = useCallback(
+    (next: Trade[]) => {
+      setTrades(commit(next.map((t) => ({ ...t }))));
     },
     [commit],
   );
 
   const loadSample = useCallback(() => {
-    setHoldings(commit(sampleHoldings()));
+    setTrades(commit(sampleTrades()));
   }, [commit]);
 
   const clearAll = useCallback(() => {
-    setHoldings(commit([]));
+    setTrades(commit([]));
   }, [commit]);
 
-  return { holdings, ready, seeded, addHolding, updateHolding, removeHolding, importHoldings, replaceAll, loadSample, clearAll };
+  return {
+    trades,
+    holdings: ledger.lots,
+    realized: ledger.realized,
+    issues: ledger.issues,
+    ready,
+    seeded,
+    migrated,
+    addTrade,
+    updateTrade,
+    removeTrade,
+    removeSymbol,
+    importHoldings,
+    replaceTrades,
+    loadSample,
+    clearAll,
+  };
 }

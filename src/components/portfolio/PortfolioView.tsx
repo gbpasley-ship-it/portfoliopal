@@ -22,7 +22,9 @@ import { formatCurrency } from "@/lib/format";
 import { PerformanceChart } from "@/components/PerformanceChart";
 import { TimeframeTabs } from "@/components/TimeframeTabs";
 import { HoldingsTable } from "./HoldingsTable";
-import { AddHoldingDialog } from "./AddHoldingDialog";
+import { AddTradeDialog } from "./AddTradeDialog";
+import { TradesDialog } from "./TradesDialog";
+import { summarizeRealized } from "@/lib/portfolio/ledger";
 import { ImportHoldingsDialog } from "./ImportHoldingsDialog";
 import { SinceLastVisitDialog } from "./SinceLastVisitDialog";
 import { BackupDialog } from "./BackupDialog";
@@ -36,24 +38,40 @@ import {
   snoozeBackupReminder,
 } from "@/lib/portfolio/storage";
 import { compareToSnapshot, shouldShowSummary, snapshotFrom } from "@/lib/portfolio/since-last";
-import { ManageHoldingsDialog } from "./ManageHoldingsDialog";
 import { EmptyState } from "./EmptyState";
 import { InsightsPanel } from "@/components/insights/InsightsPanel";
 import { MarketSnapshot } from "@/components/news/MarketSnapshot";
 import { Delta } from "@/components/ui/Delta";
 
 export function PortfolioView() {
-  const { holdings, ready, addHolding, updateHolding, removeHolding, importHoldings, replaceAll, loadSample, clearAll } =
-    usePortfolio();
+  const {
+    trades,
+    holdings,
+    realized,
+    issues,
+    ready,
+    migrated,
+    addTrade,
+    updateTrade,
+    removeTrade,
+    removeSymbol,
+    importHoldings,
+    replaceTrades,
+    loadSample,
+    clearAll,
+  } = usePortfolio();
+  const [migrationNoticeDismissed, setMigrationNoticeDismissed] = useState(false);
   const [range, setRange] = useState<RangeKey>("1D");
   const [scrub, setScrub] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [manageOpen, setManageOpen] = useState(false);
+  const [tradesOpen, setTradesOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [now] = useState(() => Date.now());
   // Re-read backup bookkeeping whenever holdings change or the dialog closes.
   const [backupTick, setBackupTick] = useState(0);
+  const [thisYear] = useState(() => new Date().getFullYear());
+  const realizedThisYear = useMemo(() => summarizeRealized(realized, { year: thisYear }).total, [realized, thisYear]);
   const backupMeta = useMemo(() => loadBackupMeta(), [holdings, backupOpen, backupTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const showBackupReminder =
     ready && needsBackupReminder({ holdingsCount: holdings.length, ...backupMeta, now });
@@ -190,8 +208,10 @@ export function PortfolioView() {
           onRestore={() => setBackupOpen(true)}
           onLoadSample={loadSample}
         />
-        {backupOpen && <BackupDialog holdings={holdings} onRestore={replaceAll} onClose={() => setBackupOpen(false)} />}
-        <AddHoldingDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addHolding} />
+        {backupOpen && (
+          <BackupDialog trades={trades} holdings={holdings} onRestore={replaceTrades} onClose={() => setBackupOpen(false)} />
+        )}
+        <AddTradeDialog key={String(dialogOpen)} open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addTrade} trades={trades} />
         {/* key flips on each open, so every import starts with fresh state. */}
         <ImportHoldingsDialog
           key={String(importOpen)}
@@ -284,6 +304,21 @@ export function PortfolioView() {
             <TimeframeTabs value={range} onChange={setRange} />
           </div>
 
+          {migrated && !migrationNoticeDismissed && (
+            <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-3 py-2 text-xs text-[color:var(--color-text)]">
+              <span className="min-w-0 flex-1">
+                Perch now tracks trades. Your {trades.length} holding{trades.length === 1 ? "" : "s"} became opening buy
+                trades — your positions are unchanged. Record sells to track realized gains.
+              </span>
+              <button onClick={() => setTradesOpen(true)} className="font-semibold text-[color:var(--color-brand)] hover:underline">
+                View trades
+              </button>
+              <button onClick={() => setMigrationNoticeDismissed(true)} className="text-[color:var(--color-faint)] hover:text-[color:var(--color-text)]">
+                Got it
+              </button>
+            </div>
+          )}
+
           {showBackupReminder && (
             <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-2 text-xs text-[color:var(--color-muted)]">
               <span className="min-w-0 flex-1">
@@ -304,12 +339,12 @@ export function PortfolioView() {
               Holdings <span className="text-[color:var(--color-faint)]">({positions.length})</span>
             </h2>
             <div className="flex items-center gap-3">
-              <SummaryPills pl={summary.unrealizedPL} plPct={summary.unrealizedPLPct} />
+              <SummaryPills pl={summary.unrealizedPL} plPct={summary.unrealizedPLPct} realized={realizedThisYear} year={thisYear} />
               <button
-                onClick={() => setManageOpen(true)}
+                onClick={() => setTradesOpen(true)}
                 className="rounded-lg border border-[color:var(--color-border)] px-3 py-1.5 text-sm font-medium text-[color:var(--color-text)] hover:bg-[color:var(--color-surface-2)]"
               >
-                Manage
+                Trades
               </button>
             </div>
           </div>
@@ -317,15 +352,13 @@ export function PortfolioView() {
             <HoldingsTable
               positions={positions}
               candles={candles}
-              onRemoveSymbol={(sym) =>
-                holdings.filter((h) => h.symbol.toUpperCase() === sym).forEach((h) => removeHolding(h.id))
-              }
+              onRemoveSymbol={removeSymbol}
             />
           </div>
 
           <div className="mt-4 flex items-center gap-3 text-xs text-[color:var(--color-faint)]">
-            <button onClick={() => setManageOpen(true)} className="hover:text-[color:var(--color-text)]">
-              Manage holdings
+            <button onClick={() => setTradesOpen(true)} className="hover:text-[color:var(--color-text)]">
+              Trades{issues.length ? ` (${issues.length} to check)` : ""}
             </button>
             <span aria-hidden="true">·</span>
             <button onClick={() => setBackupOpen(true)} className="hover:text-[color:var(--color-text)]">
@@ -344,7 +377,7 @@ export function PortfolioView() {
         </div>
       </div>
 
-      <AddHoldingDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addHolding} />
+      <AddTradeDialog key={String(dialogOpen)} open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addTrade} trades={trades} />
       <ImportHoldingsDialog
         key={String(importOpen)}
         open={importOpen}
@@ -352,28 +385,41 @@ export function PortfolioView() {
         hasExisting={holdings.length > 0}
         onImport={importHoldings}
       />
-      {backupOpen && <BackupDialog holdings={holdings} onRestore={replaceAll} onClose={() => setBackupOpen(false)} />}
+      {backupOpen && (
+        <BackupDialog trades={trades} holdings={holdings} onRestore={replaceTrades} onClose={() => setBackupOpen(false)} />
+      )}
       {sinceSummary && (
         <SinceLastVisitDialog summary={sinceSummary} symbols={symbols} profiles={profiles} onClose={dismissSince} />
       )}
-      <ManageHoldingsDialog
-        open={manageOpen}
-        onClose={() => setManageOpen(false)}
-        holdings={holdings}
-        onAdd={() => setDialogOpen(true)}
-        onUpdate={updateHolding}
-        onRemove={removeHolding}
-        onClearAll={clearAll}
-      />
+      {tradesOpen && (
+        <TradesDialog
+          trades={trades}
+          realized={realized}
+          issues={issues}
+          onAdd={() => setDialogOpen(true)}
+          onUpdate={updateTrade}
+          onRemove={removeTrade}
+          onClearAll={clearAll}
+          onClose={() => setTradesOpen(false)}
+        />
+      )}
     </div>
   );
 }
 
-function SummaryPills({ pl, plPct }: { pl: number; plPct: number }) {
+function SummaryPills({ pl, plPct, realized, year }: { pl: number; plPct: number; realized: number; year: number }) {
   return (
-    <div className="flex items-center gap-4 text-xs">
-      <span className="text-[color:var(--color-faint)]">Total return</span>
-      <Delta value={pl} pct={plPct} className="text-sm" />
+    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs">
+      <span className="flex items-center gap-2" title="Gain or loss on the shares you still hold">
+        <span className="text-[color:var(--color-faint)]">Unrealized</span>
+        <Delta value={pl} pct={plPct} className="text-sm" />
+      </span>
+      {realized !== 0 && (
+        <span className="flex items-center gap-2" title={`Gains and losses locked in by sales in ${year} (FIFO)`}>
+          <span className="text-[color:var(--color-faint)]">Realized {year}</span>
+          <Delta value={realized} className="text-sm" />
+        </span>
+      )}
     </div>
   );
 }

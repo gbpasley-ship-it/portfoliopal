@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Holding } from "@/lib/portfolio/types";
+import type { Holding, Trade } from "@/lib/portfolio/types";
 import {
   backupFilename,
   holdingsToCsv,
   makeBackup,
   parseBackup,
-  restoreHoldings,
+  restoreTrades,
+  tradesToCsv,
   type ParsedBackup,
 } from "@/lib/portfolio/backup";
 import { loadBackupMeta, markBackedUp } from "@/lib/portfolio/storage";
@@ -28,12 +29,15 @@ function download(text: string, filename: string, type: string) {
  * Everything happens locally — files are created and read in the browser.
  */
 export function BackupDialog({
+  trades,
   holdings,
   onRestore,
   onClose,
 }: {
+  trades: Trade[];
+  /** open positions (for the positions CSV) */
   holdings: Holding[];
-  onRestore: (next: Holding[]) => void;
+  onRestore: (next: Trade[]) => void;
   onClose: () => void;
 }) {
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => loadBackupMeta().lastBackupAt);
@@ -51,7 +55,7 @@ export function BackupDialog({
 
   const downloadJson = () => {
     const now = new Date();
-    download(JSON.stringify(makeBackup(holdings, now), null, 2), backupFilename(now, "json"), "application/json");
+    download(JSON.stringify(makeBackup(trades, now), null, 2), backupFilename(now, "json"), "application/json");
     markBackedUp(now.getTime());
     setLastBackupAt(now.getTime());
     setDone("Backup downloaded. Keep it somewhere safe (e.g. cloud drive or email it to yourself).");
@@ -59,7 +63,12 @@ export function BackupDialog({
 
   const downloadCsv = () => {
     download(holdingsToCsv(holdings), backupFilename(new Date(), "csv"), "text/csv");
-    setDone("CSV downloaded — opens in Excel or Google Sheets, and can be re-imported with Import → CSV.");
+    setDone("Positions CSV downloaded — opens in Excel or Google Sheets, and can be re-imported with Import → CSV.");
+  };
+
+  const downloadTradesCsv = () => {
+    download(tradesToCsv(trades), backupFilename(new Date(), "trades"), "text/csv");
+    setDone("Trades CSV downloaded — every buy and sell, oldest first.");
   };
 
   const readFile = async (file: File) => {
@@ -75,7 +84,7 @@ export function BackupDialog({
 
   const restore = () => {
     if (!pending) return;
-    const next = restoreHoldings(holdings, pending.holdings, mode);
+    const next = restoreTrades(trades, pending.trades, mode);
     onRestore(next);
     // After a full replace, the holdings ARE the backup file — don't nag.
     if (mode === "replace") {
@@ -85,12 +94,12 @@ export function BackupDialog({
     }
     // Restoring into an empty portfolio swaps the page to the portfolio view —
     // seeing your holdings come back is the confirmation, so just close.
-    if (holdings.length === 0) return onClose();
-    const added = next.length - (mode === "merge" ? holdings.length : 0);
+    if (trades.length === 0) return onClose();
+    const added = next.length - (mode === "merge" ? trades.length : 0);
     setDone(
       mode === "replace"
-        ? `Restored ${next.length} holding${next.length === 1 ? "" : "s"} from the backup.`
-        : `Added ${added} holding${added === 1 ? "" : "s"} from the backup (${pending.holdings.length - added} already here).`,
+        ? `Restored ${next.length} trade${next.length === 1 ? "" : "s"} from the backup.`
+        : `Added ${added} trade${added === 1 ? "" : "s"} from the backup (${pending.trades.length - added} already here).`,
     );
     setPending(null);
   };
@@ -125,16 +134,19 @@ export function BackupDialog({
             </span>
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button onClick={downloadJson} disabled={holdings.length === 0} className={primary}>
+            <button onClick={downloadJson} disabled={trades.length === 0} className={primary}>
               Download backup
             </button>
             <button onClick={downloadCsv} disabled={holdings.length === 0} className={btn}>
-              Export CSV
+              Positions CSV
+            </button>
+            <button onClick={downloadTradesCsv} disabled={trades.length === 0} className={btn}>
+              Trades CSV
             </button>
           </div>
           <p className="mt-1.5 text-[11px] text-[color:var(--color-faint)]">
-            {holdings.length} holding{holdings.length === 1 ? "" : "s"} · Backup (.json) restores exactly here or on another
-            device · CSV is for spreadsheets.
+            {trades.length} trade{trades.length === 1 ? "" : "s"} · {holdings.length} open lot{holdings.length === 1 ? "" : "s"} ·
+            Backup (.json) restores exactly here or on another device · CSVs are for spreadsheets.
           </p>
         </section>
 
@@ -158,23 +170,24 @@ export function BackupDialog({
           ) : (
             <div className="mt-2 rounded-lg border border-[color:var(--color-border)] p-3">
               <p className="text-sm text-[color:var(--color-text)]">
-                {pending.holdings.length} holding{pending.holdings.length === 1 ? "" : "s"}
+                {pending.trades.length} trade{pending.trades.length === 1 ? "" : "s"}
+                {pending.fromVersion === 1 ? " (older backup — positions become opening buys)" : ""}
                 {pending.exportedAt ? ` · backed up ${new Date(pending.exportedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
               </p>
               <p className="tnum mt-0.5 text-[11px] text-[color:var(--color-faint)]">
-                {[...new Set(pending.holdings.map((h) => h.symbol))].slice(0, 10).join(", ")}
+                {[...new Set(pending.trades.map((t) => t.symbol))].slice(0, 10).join(", ")}
                 {pending.skipped ? ` · ${pending.skipped} unreadable entr${pending.skipped === 1 ? "y" : "ies"} skipped` : ""}
               </p>
-              {holdings.length > 0 && (
+              {trades.length > 0 && (
                 <fieldset className="mt-2 space-y-1 text-sm text-[color:var(--color-text)]">
                   <legend className="sr-only">Restore mode</legend>
                   <label className="flex items-center gap-2">
                     <input type="radio" name="restore-mode" checked={mode === "replace"} onChange={() => setMode("replace")} />
-                    Replace my current {holdings.length} holding{holdings.length === 1 ? "" : "s"}
+                    Replace my current {trades.length} trade{trades.length === 1 ? "" : "s"}
                   </label>
                   <label className="flex items-center gap-2">
                     <input type="radio" name="restore-mode" checked={mode === "merge"} onChange={() => setMode("merge")} />
-                    Add to my current holdings
+                    Add to my current trades
                   </label>
                 </fieldset>
               )}

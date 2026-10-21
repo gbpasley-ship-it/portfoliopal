@@ -16,15 +16,21 @@ import { PerformanceChart } from "@/components/PerformanceChart";
 import { TimeframeTabs } from "@/components/TimeframeTabs";
 import { InsightsPanel } from "@/components/insights/InsightsPanel";
 import { NewsList } from "@/components/news/NewsList";
-import { AddHoldingDialog } from "@/components/portfolio/AddHoldingDialog";
+import { AddTradeDialog } from "@/components/portfolio/AddTradeDialog";
+import { summarizeRealized } from "@/lib/portfolio/ledger";
 import { Delta } from "@/components/ui/Delta";
 
 export function HoldingDetail({ symbol }: { symbol: string }) {
   const sym = symbol.toUpperCase();
-  const { holdings, ready, addHolding } = usePortfolio();
+  const { holdings, trades, realized, ready, addTrade } = usePortfolio();
   const [range, setRange] = useState<RangeKey>("1D");
   const [scrub, setScrub] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogSide, setDialogSide] = useState<"buy" | "sell">("buy");
+  const openTrade = (side: "buy" | "sell") => {
+    setDialogSide(side);
+    setDialogOpen(true);
+  };
   const [now] = useState(() => Date.now());
 
   const quotesState = useJson<QuotesResponse>(`/api/quote?symbol=${sym}`, { refreshMs: 60000 });
@@ -45,6 +51,12 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
   );
   const news = newsState.data?.articles;
   const profile = profileState.data?.profiles?.[sym] ?? null;
+
+  const symTrades = useMemo(
+    () => trades.filter((t) => t.symbol.toUpperCase() === sym).sort((a, b) => b.date.localeCompare(a.date)),
+    [trades, sym],
+  );
+  const symRealized = useMemo(() => summarizeRealized(realized, { symbol: sym }), [realized, sym]);
 
   const myLots = useMemo(
     () => holdings.filter((h) => h.symbol.toUpperCase() === sym),
@@ -130,10 +142,10 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
               </div>
             </div>
             <button
-              onClick={() => setDialogOpen(true)}
+              onClick={() => openTrade("buy")}
               className="rounded-lg border border-[color:var(--color-border)] px-4 py-2 text-sm font-semibold text-[color:var(--color-text)] hover:bg-[color:var(--color-surface-2)]"
             >
-              + Add lot
+              + Trade
             </button>
           </div>
 
@@ -165,7 +177,7 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
                 <Stat label="Avg cost" value={formatCurrency(position.avgCost)} />
                 <Stat label="Market value" value={formatCurrency(position.marketValue)} />
                 <Stat
-                  label="Total P&L"
+                  label="Unrealized P&L"
                   node={
                     <span className="text-sm">
                       <Delta value={position.unrealizedPL} pct={position.unrealizedPLPct} />
@@ -177,7 +189,7 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
               <div className="rounded-2xl border border-dashed border-[color:var(--color-border)] p-4 text-sm text-[color:var(--color-muted)]">
                 You don&apos;t hold {sym} yet.{" "}
                 <button
-                  onClick={() => setDialogOpen(true)}
+                  onClick={() => openTrade("buy")}
                   className="font-semibold text-[color:var(--color-brand)] hover:underline"
                 >
                   Add it to your portfolio
@@ -186,6 +198,45 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
               </div>
             )}
           </div>
+
+          {symTrades.length > 0 && (
+            <div className="mt-4 rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-semibold text-[color:var(--color-text)]">Your trades in {sym}</h3>
+                {symRealized.count > 0 && (
+                  <span className="text-xs text-[color:var(--color-muted)]">
+                    Realized (all time) <Delta value={symRealized.total} className="text-sm font-semibold" />
+                  </span>
+                )}
+              </div>
+              <ul className="mt-2 divide-y divide-[color:var(--color-border-soft)] text-xs">
+                {symTrades.slice(0, 8).map((t) => (
+                  <li key={t.id} className="flex items-center justify-between py-1.5">
+                    <span className="tnum text-[color:var(--color-muted)]">
+                      <span className={`mr-2 font-semibold uppercase ${t.side === "buy" ? "text-[color:var(--color-up)]" : "text-[color:var(--color-down)]"}`}>
+                        {t.side}
+                      </span>
+                      {formatShares(t.shares)} @ {formatCurrency(t.price)}
+                    </span>
+                    <span className="tnum text-[color:var(--color-faint)]">{t.date}</span>
+                  </li>
+                ))}
+              </ul>
+              {symTrades.length > 8 && (
+                <p className="mt-1 text-[11px] text-[color:var(--color-faint)]">+ {symTrades.length - 8} earlier trades (see Trades on the Portfolio page)</p>
+              )}
+              <div className="mt-3 flex gap-2">
+                <button onClick={() => openTrade("buy")} className="rounded-lg border border-[color:var(--color-border)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-up)] hover:bg-[color:var(--color-surface-2)]">
+                  Buy more
+                </button>
+                {position && (
+                  <button onClick={() => openTrade("sell")} className="rounded-lg border border-[color:var(--color-border)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-down)] hover:bg-[color:var(--color-surface-2)]">
+                    Record a sale
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* News */}
           <div className="mt-6">
@@ -217,7 +268,15 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
         </div>
       </div>
 
-      <AddHoldingDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addHolding} />
+      <AddTradeDialog
+        key={`${dialogOpen}-${dialogSide}`}
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        onAdd={addTrade}
+        trades={trades}
+        defaultSymbol={sym}
+        defaultSide={dialogSide}
+      />
     </div>
   );
 }

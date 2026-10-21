@@ -1,8 +1,9 @@
 "use client";
 
-import type { Holding } from "./types";
+import type { Holding, Trade } from "./types";
 import type { VisitSnapshot } from "./since-last";
-import { isValidHolding } from "./backup";
+import { cleanTrade, isValidHolding, isValidTrade } from "./backup";
+import { holdingsToTrades } from "./ledger";
 
 /**
  * Manual-entry v1: holdings live in the browser (localStorage), not on a
@@ -113,4 +114,54 @@ export function snoozeBackupReminder(until: number): void {
   } catch {
     // non-fatal
   }
+}
+
+/**
+ * Trade ledger — the source of truth since v2. On first load after the
+ * upgrade, existing holdings are migrated into opening buy trades (the old
+ * holdings key is left untouched as a safety net).
+ */
+const TRADES_KEY = "perch.trades.v1";
+/**
+ * Several components load the portfolio independently; whichever loads first
+ * performs the migration. Remember it for the whole page load so every
+ * instance (incl. the one showing the notice) reports it.
+ */
+let migratedThisPageLoad = false;
+
+export function loadTrades(): { trades: Trade[]; migrated: boolean } {
+  if (typeof window === "undefined") return { trades: [], migrated: false };
+  try {
+    const raw = window.localStorage.getItem(TRADES_KEY);
+    if (raw !== null) {
+      const parsed: unknown = JSON.parse(raw);
+      return {
+        trades: Array.isArray(parsed) ? parsed.filter(isValidTrade).map(cleanTrade) : [],
+        migrated: migratedThisPageLoad,
+      };
+    }
+    const legacy = loadHoldings();
+    if (legacy.length === 0) return { trades: [], migrated: false };
+    const trades = holdingsToTrades(legacy);
+    window.localStorage.setItem(TRADES_KEY, JSON.stringify(trades));
+    migratedThisPageLoad = true;
+    return { trades, migrated: true };
+  } catch {
+    return { trades: [], migrated: false };
+  }
+}
+
+export function saveTrades(trades: Trade[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(TRADES_KEY, JSON.stringify(trades));
+    window.localStorage.setItem(CHANGED_KEY, String(Date.now()));
+  } catch {
+    // storage full / unavailable — non-fatal
+  }
+}
+
+export function hasStoredPortfolio(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(TRADES_KEY) !== null || window.localStorage.getItem(STORAGE_KEY) !== null;
 }

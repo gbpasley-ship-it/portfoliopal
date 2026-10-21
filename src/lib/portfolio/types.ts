@@ -12,6 +12,45 @@ export interface Holding {
   note?: string;
 }
 
+/**
+ * A stock/ETF trade — the source of truth since the ledger. Open lots
+ * (Holding[]) are derived from these (FIFO) by lib/portfolio/ledger.ts.
+ */
+export interface StockTrade {
+  id: string;
+  kind: "stock";
+  symbol: string;
+  side: "buy" | "sell";
+  /** always positive */
+  shares: number;
+  /** price per share */
+  price: number;
+  /** commissions/fees for the whole trade (buy: added to cost; sell: taken from proceeds) */
+  fees?: number;
+  /** "YYYY-MM-DD" */
+  date: string;
+  note?: string;
+}
+
+export type Trade = StockTrade;
+
+/** One closed slice of a lot: what was bought, what it sold for. */
+export interface RealizedLot {
+  symbol: string;
+  shares: number;
+  buyDate: string;
+  sellDate: string;
+  /** cost basis of these shares (incl. buy fees) */
+  cost: number;
+  /** sale proceeds of these shares (net of sell fees) */
+  proceeds: number;
+  gain: number;
+  /** held more than one year (US long-term) */
+  longTerm: boolean;
+  /** id of the sell trade that closed it */
+  sellTradeId: string;
+}
+
 /** Aggregated position for one symbol (all lots combined). */
 export interface Position {
   symbol: string;

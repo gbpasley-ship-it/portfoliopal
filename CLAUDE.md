@@ -41,6 +41,10 @@ src/lib/assistant/      AI assistant seam. getAssistant() picks Claude vs Null.
   extract.ts            Screenshot → holdings: prompt, JSON schema, output validator
 src/lib/portfolio/      Pure portfolio math (cost basis, P&L, weights, series)
   math.ts               ← unit-tested; keep it pure (no IO, no globals)
+  ledger.ts             TRADE LEDGER (source of truth): trades → open lots (FIFO),
+                        realized gains (short/long-term), issues (pure, tested)
+  backup.ts             Backup v2 (trades) / v1 restore, CSV exports, reminder logic
+  earnings.ts           Earnings calendar for holdings (upcoming + recent results)
   import.ts             CSV / screenshot-result → reviewable rows (pure, tested)
   analytics.ts          Diversification score + Sharpe/Sortino/vol/drawdown/beta,
                         risk contribution, correlations (pure, tested)
@@ -67,6 +71,11 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
 - **Be honest about demo data.** While `IS_DEMO_DATA` is true, the "Demo data"
   badge must stay visible on any surface showing prices/news. Don't fabricate
   specific, attributable news events — keep mock headlines generic.
+- **Trades are the source of truth.** `usePortfolio` stores `perch.trades.v1`;
+  `holdings` (open lots) and `realized` are DERIVED by `computeLedger` — never
+  store or edit lots directly. Sells are FIFO; fees go into basis/proceeds;
+  overselling is reported as an issue, not silently clamped. Pre-ledger
+  `perch.holdings.v1` data migrates to opening buys on first load (old key kept).
 - **Holdings stay in the browser.** No server persistence, no account linking in
   v1. If that changes, update onboarding copy about what's stored.
 - **Analytics are a labeled hypothetical.** Ratios use the past year of daily
