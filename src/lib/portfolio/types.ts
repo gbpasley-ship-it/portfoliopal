@@ -32,7 +32,34 @@ export interface StockTrade {
   note?: string;
 }
 
-export type Trade = StockTrade;
+/**
+ * An options trade. One contract = 100 shares. `premium` is per share (as
+ * quoted), so a $2.35 premium on 1 contract is $235. expire/assign/exercise
+ * close contracts at no premium; assign/exercise also create the matching
+ * stock trade (see lib/portfolio/options.ts).
+ */
+export interface OptionTrade {
+  id: string;
+  kind: "option";
+  underlying: string;
+  optionType: "call" | "put";
+  strike: number;
+  /** "YYYY-MM-DD" */
+  expiry: string;
+  action: "bto" | "sto" | "btc" | "stc" | "expire" | "assign" | "exercise";
+  /** always positive */
+  contracts: number;
+  /** per share; 0 for expire/assign/exercise */
+  premium: number;
+  fees?: number;
+  /** "YYYY-MM-DD" */
+  date: string;
+  /** links the close + open legs of a roll */
+  rollGroup?: string;
+  note?: string;
+}
+
+export type Trade = StockTrade | OptionTrade;
 
 /** One closed slice of a lot: what was bought, what it sold for. */
 export interface RealizedLot {

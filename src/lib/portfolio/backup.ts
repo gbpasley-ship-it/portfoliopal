@@ -13,7 +13,7 @@
  *  - Trades CSV: the full ledger, for spreadsheets/records.
  */
 import { holdingsToTrades } from "./ledger";
-import type { Holding, StockTrade, Trade } from "./types";
+import type { Holding, OptionTrade, Trade } from "./types";
 
 export const BACKUP_APP = "perch";
 export const BACKUP_VERSION = 2;
@@ -41,29 +41,63 @@ export function isValidHolding(value: unknown): value is Holding {
   );
 }
 
-export function isValidTrade(value: unknown): value is StockTrade {
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isNum = (v: unknown, min = 0, strict = false): v is number =>
+  typeof v === "number" && Number.isFinite(v) && (strict ? v > min : v >= min);
+const OPTION_ACTIONS = ["bto", "sto", "btc", "stc", "expire", "assign", "exercise"];
+
+export function isValidTrade(value: unknown): value is Trade {
   if (!value || typeof value !== "object") return false;
   const t = value as Record<string, unknown>;
-  return (
-    typeof t.id === "string" &&
-    t.kind === "stock" &&
-    typeof t.symbol === "string" &&
-    t.symbol.trim() !== "" &&
-    (t.side === "buy" || t.side === "sell") &&
-    typeof t.shares === "number" &&
-    Number.isFinite(t.shares) &&
-    t.shares > 0 &&
-    typeof t.price === "number" &&
-    Number.isFinite(t.price) &&
-    t.price >= 0 &&
-    (t.fees === undefined || (typeof t.fees === "number" && Number.isFinite(t.fees) && t.fees >= 0)) &&
-    typeof t.date === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(t.date)
-  );
+  const common = typeof t.id === "string" && isDate(t.date) && (t.fees === undefined || isNum(t.fees));
+  if (!common) return false;
+  if (t.kind === "stock") {
+    return (
+      typeof t.symbol === "string" &&
+      t.symbol.trim() !== "" &&
+      (t.side === "buy" || t.side === "sell") &&
+      isNum(t.shares, 0, true) &&
+      isNum(t.price)
+    );
+  }
+  if (t.kind === "option") {
+    return (
+      typeof t.underlying === "string" &&
+      t.underlying.trim() !== "" &&
+      (t.optionType === "call" || t.optionType === "put") &&
+      isNum(t.strike, 0, true) &&
+      isDate(t.expiry) &&
+      typeof t.action === "string" &&
+      OPTION_ACTIONS.includes(t.action) &&
+      isNum(t.contracts, 0, true) &&
+      isNum(t.premium)
+    );
+  }
+  return false;
 }
 
 /** Copy of a valid trade with only known fields (drops anything unexpected). */
-export function cleanTrade(t: StockTrade): StockTrade {
+export function cleanTrade(t: Trade): Trade {
+  const note = typeof t.note === "string" && t.note ? { note: t.note } : {};
+  const fees = t.fees ? { fees: t.fees } : {};
+  if (t.kind === "option") {
+    const o: OptionTrade = {
+      id: t.id,
+      kind: "option",
+      underlying: t.underlying.trim().toUpperCase(),
+      optionType: t.optionType,
+      strike: t.strike,
+      expiry: t.expiry,
+      action: t.action,
+      contracts: t.contracts,
+      premium: t.premium,
+      ...fees,
+      date: t.date,
+      ...(typeof t.rollGroup === "string" && t.rollGroup ? { rollGroup: t.rollGroup } : {}),
+      ...note,
+    };
+    return o;
+  }
   return {
     id: t.id,
     kind: "stock",
@@ -71,9 +105,9 @@ export function cleanTrade(t: StockTrade): StockTrade {
     side: t.side,
     shares: t.shares,
     price: t.price,
-    ...(t.fees ? { fees: t.fees } : {}),
+    ...fees,
     date: t.date,
-    ...(typeof t.note === "string" && t.note ? { note: t.note } : {}),
+    ...note,
   };
 }
 
@@ -173,11 +207,35 @@ export function holdingsToCsv(holdings: Holding[]): string {
 }
 
 /** The full ledger as CSV (one row per trade, oldest first). */
+export const OPTION_ACTION_LABEL: Record<OptionTrade["action"], string> = {
+  bto: "Buy to open",
+  sto: "Sell to open",
+  btc: "Buy to close",
+  stc: "Sell to close",
+  expire: "Expired",
+  assign: "Assigned",
+  exercise: "Exercised",
+};
+
 export function tradesToCsv(trades: Trade[]): string {
-  const rows = [["Date", "Action", "Symbol", "Shares", "Price", "Fees", "Note"]];
+  const rows = [["Date", "Type", "Action", "Symbol", "Contract", "Quantity", "Price", "Fees", "Note"]];
   const sorted = [...trades].sort((a, b) => a.date.localeCompare(b.date));
   for (const t of sorted) {
-    rows.push([t.date, t.side === "buy" ? "Buy" : "Sell", t.symbol, String(t.shares), String(t.price), String(t.fees ?? 0), t.note ?? ""]);
+    if (t.kind === "option") {
+      rows.push([
+        t.date,
+        "Option",
+        OPTION_ACTION_LABEL[t.action],
+        t.underlying,
+        `$${t.strike} ${t.optionType === "call" ? "Call" : "Put"} ${t.expiry}`,
+        String(t.contracts),
+        String(t.premium),
+        String(t.fees ?? 0),
+        t.note ?? "",
+      ]);
+    } else {
+      rows.push([t.date, "Stock", t.side === "buy" ? "Buy" : "Sell", t.symbol, "", String(t.shares), String(t.price), String(t.fees ?? 0), t.note ?? ""]);
+    }
   }
   return rows.map((r) => r.map(csvField).join(",")).join("\n") + "\n";
 }

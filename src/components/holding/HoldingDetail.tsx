@@ -17,12 +17,13 @@ import { TimeframeTabs } from "@/components/TimeframeTabs";
 import { InsightsPanel } from "@/components/insights/InsightsPanel";
 import { NewsList } from "@/components/news/NewsList";
 import { AddTradeDialog } from "@/components/portfolio/AddTradeDialog";
-import { summarizeRealized } from "@/lib/portfolio/ledger";
+import { summarizeRealized, tradeSymbol } from "@/lib/portfolio/ledger";
+import { describeTrade } from "@/components/portfolio/tradeText";
 import { Delta } from "@/components/ui/Delta";
 
 export function HoldingDetail({ symbol }: { symbol: string }) {
   const sym = symbol.toUpperCase();
-  const { holdings, trades, realized, ready, addTrade } = usePortfolio();
+  const { holdings, trades, realized, options, ready, addTrade } = usePortfolio();
   const [range, setRange] = useState<RangeKey>("1D");
   const [scrub, setScrub] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -53,10 +54,20 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
   const profile = profileState.data?.profiles?.[sym] ?? null;
 
   const symTrades = useMemo(
-    () => trades.filter((t) => t.symbol.toUpperCase() === sym).sort((a, b) => b.date.localeCompare(a.date)),
+    () =>
+      trades
+        .map((t, i) => ({ t, i }))
+        .filter(({ t }) => tradeSymbol(t) === sym)
+        .sort((a, b) => b.t.date.localeCompare(a.t.date) || b.i - a.i) // newest first, incl. same-day
+        .map(({ t }) => t),
     [trades, sym],
   );
-  const symRealized = useMemo(() => summarizeRealized(realized, { symbol: sym }), [realized, sym]);
+  // Realized in this name = stock sales + option closes/expiries on it.
+  const symRealized = useMemo(() => {
+    const stock = summarizeRealized(realized, { symbol: sym });
+    const opt = options.realized.filter((r) => r.underlying === sym);
+    return { total: stock.total + opt.reduce((s, r) => s + r.gain, 0), count: stock.count + opt.length };
+  }, [realized, options.realized, sym]);
 
   const myLots = useMemo(
     () => holdings.filter((h) => h.symbol.toUpperCase() === sym),
@@ -210,17 +221,22 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
                 )}
               </div>
               <ul className="mt-2 divide-y divide-[color:var(--color-border-soft)] text-xs">
-                {symTrades.slice(0, 8).map((t) => (
-                  <li key={t.id} className="flex items-center justify-between py-1.5">
-                    <span className="tnum text-[color:var(--color-muted)]">
-                      <span className={`mr-2 font-semibold uppercase ${t.side === "buy" ? "text-[color:var(--color-up)]" : "text-[color:var(--color-down)]"}`}>
-                        {t.side}
+                {symTrades.slice(0, 8).map((t) => {
+                  const d = describeTrade(t);
+                  return (
+                    <li key={t.id} className="flex items-center justify-between gap-3 py-1.5">
+                      <span className="tnum min-w-0 text-[color:var(--color-muted)]">
+                        <span
+                          className={`mr-2 font-semibold uppercase ${d.tone === "up" ? "text-[color:var(--color-up)]" : d.tone === "down" ? "text-[color:var(--color-down)]" : "text-[color:var(--color-muted)]"}`}
+                        >
+                          {d.tag}
+                        </span>
+                        {d.title}
                       </span>
-                      {formatShares(t.shares)} @ {formatCurrency(t.price)}
-                    </span>
-                    <span className="tnum text-[color:var(--color-faint)]">{t.date}</span>
-                  </li>
-                ))}
+                      <span className="tnum shrink-0 text-[color:var(--color-faint)]">{t.date}</span>
+                    </li>
+                  );
+                })}
               </ul>
               {symTrades.length > 8 && (
                 <p className="mt-1 text-[11px] text-[color:var(--color-faint)]">+ {symTrades.length - 8} earlier trades (see Trades on the Portfolio page)</p>

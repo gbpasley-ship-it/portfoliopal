@@ -12,7 +12,8 @@
  *    issue for the excess (short selling isn't modelled).
  *  - Long-term = held more than one year (sold after the 1-year anniversary).
  */
-import type { Holding, RealizedLot, StockTrade, Trade } from "./types";
+import type { Holding, OptionTrade, RealizedLot, StockTrade, Trade } from "./types";
+import { computeOptions, type OptionsResult } from "./options";
 
 export interface LedgerIssue {
   tradeId: string;
@@ -156,7 +157,33 @@ export function summarizeRealized(realized: RealizedLot[], opts: { year?: number
 /** Shares held of `symbol` on `date` (inclusive) — for validating a new sell. */
 export function sharesHeldOn(trades: Trade[], symbol: string, date: string): number {
   const sym = symbol.trim().toUpperCase();
-  const upTo = trades.filter((t) => t.kind === "stock" && t.symbol.toUpperCase() === sym && t.date <= date);
-  const { lots } = computeLedger(upTo);
-  return round(lots.reduce((s, l) => s + l.shares, 0), 6);
+  const { lots } = computeBook(trades.filter((t) => t.date <= date));
+  return round(lots.filter((l) => l.symbol === sym).reduce((s, l) => s + l.shares, 0), 6);
+}
+
+export interface BookResult extends LedgerResult {
+  options: OptionsResult;
+}
+
+/**
+ * The whole book: options first (assignment/exercise create stock trades),
+ * then the stock ledger over user stock trades + those generated trades.
+ * Generated trades take the place of the option trade that created them, so
+ * same-day ordering (e.g. assigned shares sold later that day) stays right.
+ */
+export function computeBook(trades: Trade[]): BookResult {
+  const options = computeOptions(trades.filter((t): t is OptionTrade => t.kind === "option"));
+  const generated = new Map(options.stockTrades.map((s) => [s.id.replace(/:stock$/, ""), s]));
+  const stockSeq: StockTrade[] = [];
+  for (const t of trades) {
+    if (t.kind === "stock") stockSeq.push(t);
+    else if (generated.has(t.id)) stockSeq.push(generated.get(t.id)!);
+  }
+  const stock = computeLedger(stockSeq);
+  return { ...stock, issues: [...stock.issues, ...options.issues], options };
+}
+
+/** The ticker a trade is about (stock symbol or option underlying). */
+export function tradeSymbol(t: Trade): string {
+  return (t.kind === "stock" ? t.symbol : t.underlying).toUpperCase();
 }

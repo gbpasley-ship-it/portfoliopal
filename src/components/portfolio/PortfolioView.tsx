@@ -24,6 +24,8 @@ import { TimeframeTabs } from "@/components/TimeframeTabs";
 import { HoldingsTable } from "./HoldingsTable";
 import { AddTradeDialog } from "./AddTradeDialog";
 import { TradesDialog } from "./TradesDialog";
+import { OptionsCard } from "@/components/options/OptionsCard";
+import type { OptionTrade } from "@/lib/portfolio/types";
 import { summarizeRealized } from "@/lib/portfolio/ledger";
 import { ImportHoldingsDialog } from "./ImportHoldingsDialog";
 import { SinceLastVisitDialog } from "./SinceLastVisitDialog";
@@ -49,9 +51,11 @@ export function PortfolioView() {
     holdings,
     realized,
     issues,
+    options,
     ready,
     migrated,
     addTrade,
+    addTrades,
     updateTrade,
     removeTrade,
     removeSymbol,
@@ -82,9 +86,15 @@ export function PortfolioView() {
 
   const symbols = useMemo(() => uniqueSymbols(holdings).sort(), [holdings]);
   const symbolQuery = symbols.join(",");
+  // Prices + profiles also cover option underlyings you don't hold as stock.
+  const quoteQuery = useMemo(
+    () => [...new Set([...symbols, ...options.positions.map((p) => p.underlying)])].sort().join(","),
+    [symbols, options.positions],
+  );
+  const optionTrades = useMemo(() => trades.filter((t): t is OptionTrade => t.kind === "option"), [trades]);
 
   const quotesState = useJson<QuotesResponse>(
-    symbols.length ? `/api/quote?symbols=${symbolQuery}` : null,
+    quoteQuery ? `/api/quote?symbols=${quoteQuery}` : null,
     { refreshMs: 60000 },
   );
   const quotesReady = quotesState.data != null;
@@ -99,7 +109,7 @@ export function PortfolioView() {
     { refreshMs: 60000 },
   );
   const profilesState = useJson<ProfilesResponse>(
-    symbols.length ? `/api/profile?symbols=${symbolQuery}` : null,
+    quoteQuery ? `/api/profile?symbols=${quoteQuery}` : null,
   );
 
   const quotes = useMemo(() => quotesState.data?.quotes ?? {}, [quotesState.data]);
@@ -199,7 +209,7 @@ export function PortfolioView() {
     return <ViewSkeleton />;
   }
 
-  if (holdings.length === 0) {
+  if (holdings.length === 0 && options.positions.length === 0) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-10">
         <EmptyState
@@ -211,10 +221,10 @@ export function PortfolioView() {
         {backupOpen && (
           <BackupDialog trades={trades} holdings={holdings} onRestore={replaceTrades} onClose={() => setBackupOpen(false)} />
         )}
-        <AddTradeDialog key={String(dialogOpen)} open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addTrade} trades={trades} />
+        <AddTradeDialog key={`add-${dialogOpen}`} open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addTrade} trades={trades} />
         {/* key flips on each open, so every import starts with fresh state. */}
         <ImportHoldingsDialog
-          key={String(importOpen)}
+          key={`import-${importOpen}`}
           open={importOpen}
           onClose={() => setImportOpen(false)}
           hasExisting={false}
@@ -267,6 +277,9 @@ export function PortfolioView() {
                   {changeLabel}
                 </span>
               </div>
+              {options.positions.length > 0 && (
+                <p className="mt-1 text-[11px] text-[color:var(--color-faint)]">Stocks &amp; ETFs only — options are valued separately below.</p>
+              )}
               {!hasQuotes && symbols.length > 0 && (
                 <p className="mt-1 text-xs text-[color:var(--color-muted)]">
                   {quotesState.error
@@ -356,6 +369,14 @@ export function PortfolioView() {
             />
           </div>
 
+          <OptionsCard
+            options={options}
+            optionTrades={optionTrades}
+            quotes={quotes}
+            profiles={profiles}
+            onSave={(ts) => addTrades(ts)}
+          />
+
           <div className="mt-4 flex items-center gap-3 text-xs text-[color:var(--color-faint)]">
             <button onClick={() => setTradesOpen(true)} className="hover:text-[color:var(--color-text)]">
               Trades{issues.length ? ` (${issues.length} to check)` : ""}
@@ -377,9 +398,9 @@ export function PortfolioView() {
         </div>
       </div>
 
-      <AddTradeDialog key={String(dialogOpen)} open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addTrade} trades={trades} />
+      <AddTradeDialog key={`add-${dialogOpen}`} open={dialogOpen} onClose={() => setDialogOpen(false)} onAdd={addTrade} trades={trades} />
       <ImportHoldingsDialog
-        key={String(importOpen)}
+        key={`import-${importOpen}`}
         open={importOpen}
         onClose={() => setImportOpen(false)}
         hasExisting={holdings.length > 0}
@@ -395,6 +416,7 @@ export function PortfolioView() {
         <TradesDialog
           trades={trades}
           realized={realized}
+          optionRealized={options.realized}
           issues={issues}
           onAdd={() => setDialogOpen(true)}
           onUpdate={updateTrade}

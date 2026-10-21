@@ -165,3 +165,36 @@ export function hasStoredPortfolio(): boolean {
   if (typeof window === "undefined") return false;
   return window.localStorage.getItem(TRADES_KEY) !== null || window.localStorage.getItem(STORAGE_KEY) !== null;
 }
+
+/** User-entered option prices ("marks"), per contract key — a valuation input, not a trade. */
+const MARKS_KEY = "perch.optionMarks.v1";
+
+export interface OptionMark {
+  /** per-share price */
+  price: number;
+  /** ms epoch when entered */
+  at: number;
+}
+
+export function loadOptionMarks(): Record<string, OptionMark> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(MARKS_KEY) ?? "{}") as Record<string, OptionMark>;
+    const out: Record<string, OptionMark> = {};
+    for (const [k, v] of Object.entries(raw ?? {})) {
+      if (v && Number.isFinite(v.price) && v.price >= 0 && Number.isFinite(v.at)) out[k] = { price: v.price, at: v.at };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveOptionMarks(marks: Record<string, OptionMark>): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(MARKS_KEY, JSON.stringify(marks));
+  } catch {
+    // non-fatal
+  }
+}

@@ -43,6 +43,9 @@ src/lib/portfolio/      Pure portfolio math (cost basis, P&L, weights, series)
   math.ts               ← unit-tested; keep it pure (no IO, no globals)
   ledger.ts             TRADE LEDGER (source of truth): trades → open lots (FIFO),
                         realized gains (short/long-term), issues (pure, tested)
+  options.ts            OPTIONS: bto/sto/btc/stc/expire/assign/exercise → positions,
+                        realized, generated stock trades (assignment folds premium
+                        into the share price); intrinsic/mark valuation, payoff (tested)
   backup.ts             Backup v2 (trades) / v1 restore, CSV exports, reminder logic
   earnings.ts           Earnings calendar for holdings (upcoming + recent results)
   import.ts             CSV / screenshot-result → reviewable rows (pure, tested)
@@ -76,6 +79,13 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
   store or edit lots directly. Sells are FIFO; fees go into basis/proceeds;
   overselling is reported as an issue, not silently clamped. Pre-ledger
   `perch.holdings.v1` data migrates to opening buys on first load (old key kept).
+- **Options are valued honestly.** No free source has live option prices, so a
+  position is valued at intrinsic (stock vs strike) unless the user enters a
+  mark (`perch.optionMarks.v1`), and the UI always says which. Options are NOT
+  in the headline portfolio value (it's labeled "Stocks & ETFs only"); payoff,
+  breakeven and max P&L are at expiration. `computeBook` runs options first and
+  feeds assignment/exercise stock trades into the stock ledger in place.
+  Never suggest rolls, strikes or sizes — show computed facts only.
 - **Holdings stay in the browser.** No server persistence, no account linking in
   v1. If that changes, update onboarding copy about what's stored.
 - **Analytics are a labeled hypothetical.** Ratios use the past year of daily

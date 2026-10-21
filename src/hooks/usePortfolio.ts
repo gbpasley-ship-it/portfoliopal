@@ -3,8 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { hasStoredPortfolio, loadTrades, newId, saveTrades } from "@/lib/portfolio/storage";
 import { sampleTrades } from "@/lib/portfolio/sample";
-import { computeLedger, holdingsToTrades, type LedgerIssue } from "@/lib/portfolio/ledger";
-import type { Holding, RealizedLot, StockTrade, Trade } from "@/lib/portfolio/types";
+import { computeBook, holdingsToTrades, type LedgerIssue } from "@/lib/portfolio/ledger";
+import type { OptionsResult } from "@/lib/portfolio/options";
+import type { Holding, OptionTrade, RealizedLot, StockTrade, Trade } from "@/lib/portfolio/types";
+
+/** A trade before it has an id. */
+export type NewTrade = Omit<StockTrade, "id"> | Omit<OptionTrade, "id">;
 
 export interface PortfolioApi {
   /** the ledger — source of truth */
@@ -15,14 +19,18 @@ export interface PortfolioApi {
   realized: RealizedLot[];
   /** problems found in the ledger (e.g. selling more than held) */
   issues: LedgerIssue[];
+  /** open option positions, closed option results, generated stock trades */
+  options: OptionsResult;
   /** true once localStorage has been read (avoids SSR/hydration flashes) */
   ready: boolean;
   /** whether the user has ever saved a portfolio (distinguishes new vs. empty) */
   seeded: boolean;
   /** this load converted pre-ledger holdings into opening buy trades */
   migrated: boolean;
-  addTrade: (t: Omit<StockTrade, "id">) => void;
-  updateTrade: (id: string, patch: Partial<Omit<StockTrade, "id" | "kind">>) => void;
+  addTrade: (t: NewTrade) => void;
+  /** add several trades at once (e.g. both legs of a roll) */
+  addTrades: (ts: NewTrade[]) => void;
+  updateTrade: (id: string, patch: Partial<Omit<StockTrade, "id" | "kind">> | Partial<Omit<OptionTrade, "id" | "kind">>) => void;
   removeTrade: (id: string) => void;
   /** delete every trade in a symbol (removes it from Perch entirely) */
   removeSymbol: (symbol: string) => void;
@@ -48,7 +56,7 @@ export function usePortfolio(): PortfolioApi {
     setReady(true);
   }, []);
 
-  const ledger = useMemo(() => computeLedger(trades), [trades]);
+  const ledger = useMemo(() => computeBook(trades), [trades]);
 
   const commit = useCallback((next: Trade[]) => {
     saveTrades(next);
@@ -56,22 +64,22 @@ export function usePortfolio(): PortfolioApi {
     return next;
   }, []);
 
-  const addTrade = useCallback(
-    (t: Omit<StockTrade, "id">) => {
-      setTrades((prev) => commit([...prev, { ...t, symbol: t.symbol.trim().toUpperCase(), id: newId() }]));
+  const addTrades = useCallback(
+    (ts: NewTrade[]) => {
+      const added = ts.map((t): Trade =>
+        t.kind === "stock"
+          ? { ...t, symbol: t.symbol.trim().toUpperCase(), id: newId() }
+          : { ...t, underlying: t.underlying.trim().toUpperCase(), id: newId() },
+      );
+      setTrades((prev) => commit([...prev, ...added]));
     },
     [commit],
   );
+  const addTrade = useCallback((t: NewTrade) => addTrades([t]), [addTrades]);
 
   const updateTrade = useCallback(
-    (id: string, patch: Partial<Omit<StockTrade, "id" | "kind">>) => {
-      setTrades((prev) =>
-        commit(
-          prev.map((t) =>
-            t.id === id ? { ...t, ...patch, ...(patch.symbol ? { symbol: patch.symbol.trim().toUpperCase() } : {}) } : t,
-          ),
-        ),
-      );
+    (id: string, patch: Partial<Omit<StockTrade, "id" | "kind">> | Partial<Omit<OptionTrade, "id" | "kind">>) => {
+      setTrades((prev) => commit(prev.map((t) => (t.id === id ? ({ ...t, ...patch } as Trade) : t))));
     },
     [commit],
   );
@@ -86,7 +94,7 @@ export function usePortfolio(): PortfolioApi {
   const removeSymbol = useCallback(
     (symbol: string) => {
       const sym = symbol.trim().toUpperCase();
-      setTrades((prev) => commit(prev.filter((t) => t.symbol.toUpperCase() !== sym)));
+      setTrades((prev) => commit(prev.filter((t) => (t.kind === "stock" ? t.symbol : t.underlying).toUpperCase() !== sym)));
     },
     [commit],
   );
@@ -119,10 +127,12 @@ export function usePortfolio(): PortfolioApi {
     holdings: ledger.lots,
     realized: ledger.realized,
     issues: ledger.issues,
+    options: ledger.options,
     ready,
     seeded,
     migrated,
     addTrade,
+    addTrades,
     updateTrade,
     removeTrade,
     removeSymbol,

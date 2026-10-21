@@ -10,7 +10,7 @@ import {
 } from "./backup";
 import { computeLedger } from "./ledger";
 import { parseHoldingsCsv, rowsToHoldings } from "./import";
-import type { Holding, StockTrade } from "./types";
+import type { Holding, StockTrade, Trade } from "./types";
 
 const T: StockTrade[] = [
   { id: "a", kind: "stock", symbol: "AAPL", side: "buy", shares: 10, price: 189.2, date: "2025-01-15" },
@@ -79,7 +79,7 @@ describe("restoreTrades", () => {
   it("merge adds only trades that aren't already here", () => {
     const merged = restoreTrades(current, T, "merge");
     expect(merged.map((t) => t.id)).toEqual(["a", "b", "c"]);
-    expect(merged[0].shares).toBe(1); // current kept
+    expect((merged[0] as StockTrade).shares).toBe(1); // current kept
   });
 });
 
@@ -93,12 +93,38 @@ describe("CSV exports", () => {
   });
 
   it("trades CSV lists every trade oldest first and quotes when needed", () => {
-    expect(tradesToCsv(T)).toBe(
-      "Date,Action,Symbol,Shares,Price,Fees,Note\n" +
-        '2024-11-20,Buy,BRK.B,2.5,400,1,"gift, ""from mom"""\n' +
-        "2025-01-15,Buy,AAPL,10,189.2,0,\n" +
-        "2025-06-02,Sell,AAPL,4,230,0,\n",
+    const withOption: Trade[] = [
+      ...T,
+      { id: "o", kind: "option", underlying: "NVDA", optionType: "put", strike: 150, expiry: "2026-11-20", action: "sto", contracts: 2, premium: 3.1, date: "2026-10-01" },
+    ];
+    expect(tradesToCsv(withOption)).toBe(
+      "Date,Type,Action,Symbol,Contract,Quantity,Price,Fees,Note\n" +
+        '2024-11-20,Stock,Buy,BRK.B,,2.5,400,1,"gift, ""from mom"""\n' +
+        "2025-01-15,Stock,Buy,AAPL,,10,189.2,0,\n" +
+        "2025-06-02,Stock,Sell,AAPL,,4,230,0,\n" +
+        "2026-10-01,Option,Sell to open,NVDA,$150 Put 2026-11-20,2,3.1,0,\n",
     );
+  });
+
+  it("backs up and restores option trades too", () => {
+    const o: Trade = {
+      id: "o1",
+      kind: "option",
+      underlying: "nvda",
+      optionType: "call",
+      strike: 200,
+      expiry: "2026-12-18",
+      action: "bto",
+      contracts: 1,
+      premium: 4.5,
+      fees: 0.65,
+      date: "2026-10-01",
+      rollGroup: "r1",
+    };
+    const res = parseBackup(JSON.stringify(makeBackup([o], NOW)));
+    expect(res).toMatchObject({ ok: true, skipped: 0 });
+    if (res.ok) expect(res.trades[0]).toEqual({ ...o, underlying: "NVDA" });
+    expect(parseBackup(JSON.stringify({ app: "perch", version: 2, trades: [{ ...o, action: "yolo" }] }))).toMatchObject({ ok: false });
   });
 });
 

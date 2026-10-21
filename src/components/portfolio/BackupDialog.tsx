@@ -12,6 +12,7 @@ import {
   type ParsedBackup,
 } from "@/lib/portfolio/backup";
 import { loadBackupMeta, markBackedUp } from "@/lib/portfolio/storage";
+import { tradeSymbol } from "@/lib/portfolio/ledger";
 import { formatRelativeTime } from "@/lib/format";
 
 function download(text: string, filename: string, type: string) {
@@ -175,7 +176,7 @@ export function BackupDialog({
                 {pending.exportedAt ? ` · backed up ${new Date(pending.exportedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
               </p>
               <p className="tnum mt-0.5 text-[11px] text-[color:var(--color-faint)]">
-                {[...new Set(pending.trades.map((t) => t.symbol))].slice(0, 10).join(", ")}
+                {[...new Set(pending.trades.map(tradeSymbol))].slice(0, 10).join(", ")}
                 {pending.skipped ? ` · ${pending.skipped} unreadable entr${pending.skipped === 1 ? "y" : "ies"} skipped` : ""}
               </p>
               {trades.length > 0 && (
