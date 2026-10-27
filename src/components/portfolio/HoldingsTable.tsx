@@ -1,101 +1,134 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { Candle } from "@/lib/market/types";
 import type { Position } from "@/lib/portfolio/types";
 import { formatCurrency, formatShares, formatSignedPercent } from "@/lib/format";
+import { fmtPct } from "@/components/analysis/metrics";
 import { Delta } from "@/components/ui/Delta";
-import { Sparkline } from "@/components/ui/Sparkline";
+
+/** A holding's next earnings date, when it's within the calendar window. */
+export interface NextEarnings {
+  date: string;
+  daysAway: number;
+}
+
+const shortDate = (ymd: string) =>
+  new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { month: "numeric", day: "numeric", timeZone: "UTC" });
+
+const COLS = "sm:grid-cols-[1.3fr_1fr_0.9fr_1.1fr_1.4fr_1.1fr_0.8fr]";
 
 export function HoldingsTable({
   positions,
-  candles,
+  nextEarnings = {},
   onRemoveSymbol,
 }: {
   positions: Position[];
-  candles: Record<string, Candle[]>;
+  nextEarnings?: Record<string, NextEarnings>;
   onRemoveSymbol?: (symbol: string) => void;
 }) {
   const router = useRouter();
+  const largest = positions.reduce<Position | null>(
+    (a, p) => (Number.isFinite(p.marketValue) && (!a || p.marketValue > a.marketValue) ? p : a),
+    null,
+  );
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)]">
-      <div className="hidden grid-cols-[1.6fr_1fr_1fr_1.1fr_1.1fr_auto] gap-3 border-b border-[color:var(--color-border)] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--color-faint)] sm:grid">
-        <span>Holding</span>
-        <span className="text-right">Price</span>
-        <span className="text-right">Today</span>
-        <span className="text-right">Mkt value</span>
-        <span className="text-right">Total P&amp;L</span>
-        <span className="w-20 text-right">Trend</span>
+    <div className="overflow-hidden rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)]">
+      <div className={`hidden gap-3 border-b border-[color:var(--color-border)] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[color:var(--color-muted)] sm:grid ${COLS}`}>
+        <span>Symbol</span>
+        <span className="text-right">Last</span>
+        <span className="text-right">Day</span>
+        <span className="text-right">Value</span>
+        <span>Weight</span>
+        <span className="text-right">P&amp;L</span>
+        <span className="text-right">Next</span>
       </div>
       <ul>
-        {positions.map((p) => (
-          <li
-            key={p.symbol}
-            onClick={() => router.push(`/holdings/${p.symbol}`)}
-            className="group grid cursor-pointer grid-cols-2 items-center gap-2 border-b border-[color:var(--color-border-soft)] px-4 py-3 last:border-b-0 hover:bg-[color:var(--color-surface-2)] sm:grid-cols-[1.6fr_1fr_1fr_1.1fr_1.1fr_auto] sm:gap-3"
-          >
-            {/* Name */}
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="tnum text-sm font-semibold text-[color:var(--color-text)]">
-                  {p.symbol}
-                </span>
-                {onRemoveSymbol && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRemoveSymbol(p.symbol);
+        {positions.map((p) => {
+          const next = nextEarnings[p.symbol];
+          return (
+            <li
+              key={p.symbol}
+              onClick={() => router.push(`/holdings/${p.symbol}`)}
+              className={`group grid cursor-pointer grid-cols-2 items-center gap-2 border-b border-[color:var(--color-border-soft)] px-4 py-2.5 last:border-b-0 hover:bg-[color:var(--color-surface-2)] sm:gap-3 ${COLS}`}
+            >
+              {/* Symbol */}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="tnum text-sm font-semibold text-[color:var(--color-text)]">{p.symbol}</span>
+                  {onRemoveSymbol && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemoveSymbol(p.symbol);
+                      }}
+                      aria-label={`Remove ${p.symbol}`}
+                      className="hidden text-[color:var(--color-faint)] opacity-0 transition-opacity hover:text-[color:var(--color-down)] group-hover:opacity-100 sm:inline"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+                <div className="truncate text-xs text-[color:var(--color-muted)]">{p.name ?? `${formatShares(p.shares)} shares`}</div>
+              </div>
+
+              {/* Last */}
+              <div className="tnum text-right text-[13px] text-[color:var(--color-text)]">{formatCurrency(p.price)}</div>
+
+              {/* Day */}
+              <div className="text-right text-[13px]">
+                <Delta pct={p.dayChangePct} />
+              </div>
+
+              {/* Value */}
+              <div className="tnum hidden text-right text-[13px] text-[color:var(--color-text)] sm:block">{formatCurrency(p.marketValue)}</div>
+
+              {/* Weight */}
+              <div className="hidden items-center gap-2 sm:flex">
+                <span className="h-1.5 w-full max-w-[110px] overflow-hidden rounded-full bg-[color:var(--color-border)]" aria-hidden="true">
+                  <span
+                    className="block h-1.5 rounded-full"
+                    style={{
+                      width: `${Number.isFinite(p.weight) ? Math.min(100, p.weight * 100) : 0}%`,
+                      background: p === largest ? "var(--color-brand)" : "var(--color-faint)",
                     }}
-                    aria-label={`Remove ${p.symbol}`}
-                    className="hidden text-[color:var(--color-faint)] opacity-0 transition-opacity hover:text-[color:var(--color-down)] group-hover:opacity-100 sm:inline"
+                  />
+                </span>
+                <span className="tnum text-xs text-[color:var(--color-muted)]">{Number.isFinite(p.weight) ? fmtPct(p.weight, 0) : "—"}</span>
+              </div>
+
+              {/* P&L */}
+              <div className="hidden text-right text-[13px] sm:block">
+                <Delta value={p.unrealizedPL} />
+                <div className="tnum text-[11px] text-[color:var(--color-muted)]">{formatSignedPercent(p.unrealizedPLPct)}</div>
+              </div>
+
+              {/* Next earnings */}
+              <div className="tnum hidden text-right text-xs sm:block">
+                {next ? (
+                  <span
+                    className={next.daysAway <= 7 ? "text-[color:var(--color-brand)]" : "text-[color:var(--color-muted)]"}
+                    title={`Earnings in ${next.daysAway} day${next.daysAway === 1 ? "" : "s"}`}
                   >
-                    ✕
-                  </button>
+                    ER {shortDate(next.date)}
+                  </span>
+                ) : (
+                  <span className="text-[color:var(--color-faint)]">—</span>
                 )}
               </div>
-              <div className="truncate text-xs text-[color:var(--color-muted)]">
-                {p.name ?? `${formatShares(p.shares)} shares`}
+
+              {/* Mobile secondary row */}
+              <div className="col-span-2 flex items-center justify-between text-xs text-[color:var(--color-muted)] sm:hidden">
+                <span className="tnum">
+                  {formatCurrency(p.marketValue)}
+                  {Number.isFinite(p.weight) ? ` · ${fmtPct(p.weight, 0)}` : ""}
+                  {next ? ` · ER ${shortDate(next.date)}` : ""}
+                </span>
+                <Delta value={p.unrealizedPL} pct={p.unrealizedPLPct} className="text-xs" />
               </div>
-            </div>
-
-            {/* Price */}
-            <div className="tnum text-right text-sm text-[color:var(--color-text)]">
-              {formatCurrency(p.price)}
-            </div>
-
-            {/* Today */}
-            <div className="text-right text-sm">
-              <Delta pct={p.dayChangePct} />
-            </div>
-
-            {/* Market value */}
-            <div className="tnum hidden text-right text-sm text-[color:var(--color-text)] sm:block">
-              {formatCurrency(p.marketValue)}
-            </div>
-
-            {/* Total P&L */}
-            <div className="hidden text-right text-sm sm:block">
-              <div>
-                <Delta value={p.unrealizedPL} />
-              </div>
-              <div className="tnum text-xs text-[color:var(--color-muted)]">
-                {formatSignedPercent(p.unrealizedPLPct)}
-              </div>
-            </div>
-
-            {/* Sparkline */}
-            <div className="hidden justify-end sm:flex">
-              <Sparkline candles={candles[p.symbol]} positive={p.dayChangePct >= 0} />
-            </div>
-
-            {/* Mobile secondary row */}
-            <div className="col-span-2 flex items-center justify-between text-xs text-[color:var(--color-muted)] sm:hidden">
-              <span className="tnum">{formatCurrency(p.marketValue)}</span>
-              <Delta value={p.unrealizedPL} pct={p.unrealizedPLPct} className="text-xs" />
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

@@ -1,35 +1,38 @@
 @import "tailwindcss";
 
 /*
- * Perch design tokens. Dark, calm, Robinhood-adjacent. Green = up, red = down,
- * green is also the brand accent. Tokens are exposed as CSS variables (via
- * @theme) so both Tailwind utilities (bg-surface, text-up, ...) and inline
- * styles (var(--color-up)) can use them.
+ * Perch design tokens — "Cockpit": dark slate, dense, monospace numbers, one
+ * amber accent. Green-teal = up, orange-red = down (they also differ in
+ * lightness, not just hue). Tokens are exposed as CSS variables (via @theme)
+ * so both Tailwind utilities (bg-surface, text-up, ...) and inline styles
+ * (var(--color-up)) can use them.
  */
 @theme {
-  --color-bg: #0a0b0d;
-  --color-surface: #131519;
-  --color-surface-2: #191c21;
-  --color-elevated: #20242b;
-  --color-border: #262b33;
-  --color-border-soft: #1e2228;
-  --color-text: #e8eaed;
-  --color-muted: #9aa3ad;
-  --color-faint: #6b727c;
+  --color-bg: #0d1117;
+  --color-header: #000000;
+  --color-surface: #111821;
+  --color-surface-2: #161e29;
+  --color-elevated: #1b2430;
+  --color-border: #222a35;
+  --color-border-soft: #1b232e;
+  --color-text: #e6edf3;
+  --color-muted: #9aa7b4;
+  --color-faint: #7f8a98;
 
-  --color-up: #00c805;
-  --color-up-soft: rgba(0, 200, 5, 0.14);
-  --color-down: #ff5a5f;
-  --color-down-soft: rgba(255, 90, 95, 0.14);
+  --color-up: #3fd18b;
+  --color-up-soft: rgba(63, 209, 139, 0.14);
+  --color-down: #ff7a59;
+  --color-down-soft: rgba(255, 122, 89, 0.14);
 
-  --color-brand: #00c805;
-  --color-brand-ink: #04150a;
+  --color-brand: #f5b942;
+  --color-brand-ink: #1a1205;
 
-  --color-warn: #ffb020;
-  --color-warn-soft: rgba(255, 176, 32, 0.14);
+  --color-info: #7fb8ff;
+  --color-warn: #f5b942;
+  --color-warn-soft: rgba(245, 185, 66, 0.14);
 
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 :root {
@@ -43,8 +46,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Tabular figures for anything numeric so columns line up. */
+/* Numbers: monospace, tabular, so columns line up (the Cockpit look). */
 .tnum {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }

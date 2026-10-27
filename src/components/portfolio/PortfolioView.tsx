@@ -5,7 +5,7 @@ import { usePortfolio } from "@/hooks/usePortfolio";
 import { useJson } from "@/hooks/useJson";
 import { useCandles } from "@/hooks/useCandles";
 import { chartStatusNote } from "@/lib/chart-cache";
-import type { ProfilesResponse, QuotesResponse } from "@/lib/api-types";
+import type { EarningsResponse, ProfilesResponse, QuotesResponse } from "@/lib/api-types";
 import type { CompanyProfile } from "@/lib/market/types";
 import type { RangeKey } from "@/lib/market/types";
 import { RANGE_CHANGE_LABEL } from "@/lib/market/ranges";
@@ -22,7 +22,9 @@ import { insightEngine } from "@/lib/insights/engine";
 import { formatCurrency } from "@/lib/format";
 import { PerformanceChart } from "@/components/PerformanceChart";
 import { TimeframeTabs } from "@/components/TimeframeTabs";
-import { HoldingsTable } from "./HoldingsTable";
+import { HoldingsTable, type NextEarnings } from "./HoldingsTable";
+import { KpiStrip } from "./KpiStrip";
+import { RiskBar } from "./RiskBar";
 import { AddTradeDialog } from "./AddTradeDialog";
 import { TradesDialog } from "./TradesDialog";
 import { OptionsCard } from "@/components/options/OptionsCard";
@@ -33,7 +35,6 @@ import { SinceLastVisitDialog } from "./SinceLastVisitDialog";
 import { BackupDialog } from "./BackupDialog";
 import { EarningsCard } from "./EarningsCard";
 import { BACKUP_REMINDER_DAYS, needsBackupReminder } from "@/lib/portfolio/backup";
-import { AnalysisSummaryCard } from "@/components/analysis/AnalysisSummaryCard";
 import {
   loadBackupMeta,
   loadVisitSnapshot,
@@ -42,7 +43,9 @@ import {
 } from "@/lib/portfolio/storage";
 import { compareToSnapshot, shouldShowSummary, snapshotFrom } from "@/lib/portfolio/since-last";
 import { EmptyState } from "./EmptyState";
-import { InsightsPanel } from "@/components/insights/InsightsPanel";
+import { WorthALook } from "@/components/insights/WorthALook";
+import { buildEarningsCalendar, marketDate } from "@/lib/portfolio/earnings";
+import { daySentence, summarizeDay } from "@/lib/portfolio/day-summary";
 import { MarketSnapshot } from "@/components/news/MarketSnapshot";
 import { Delta } from "@/components/ui/Delta";
 
@@ -198,6 +201,24 @@ export function PortfolioView() {
     [positions, summary, profiles, now],
   );
 
+  // Earnings: one request feeds the calendar card and the table's "Next" column.
+  const earningsState = useJson<EarningsResponse>(
+    symbols.length ? `/api/earnings?symbols=${symbols.join(",")}` : null,
+    { refreshMs: 30 * 60_000 },
+  );
+  const nextEarnings = useMemo(() => {
+    const out: Record<string, NextEarnings> = {};
+    const { upcoming } = buildEarningsCalendar(earningsState.data?.events ?? [], { today: marketDate(now) });
+    for (const e of upcoming) if (!out[e.symbol]) out[e.symbol] = { date: e.date, daysAway: e.daysAway };
+    return out;
+  }, [earningsState.data, now]);
+
+  // The headline: "You're up $212.53 today. MU added about $59; …"
+  const headline = useMemo(() => {
+    const s = quotesReady ? summarizeDay(positions) : null;
+    return s ? daySentence(s) : null;
+  }, [quotesReady, positions]);
+
   // "Since you last checked": compare with the prices saved on the last visit.
   const [prevVisit] = useState(() => loadVisitSnapshot());
   const [sinceDismissed, setSinceDismissed] = useState(false);
@@ -266,6 +287,12 @@ export function PortfolioView() {
   const changeLabel = scrub !== null ? "at cursor" : fromPrevClose ? "Today" : RANGE_CHANGE_LABEL[range];
   const chartUp = range === "1D" ? summary.dayChange >= 0 : windowRet.change >= 0;
   const chartTotal = Object.keys(chartShares).length;
+  const dateLine = new Date(now).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "America/New_York",
+  });
   const chartEmptyMessage =
     chartMissing.length > 0
       ? `Loading chart data… ${chartTotal - chartMissing.length} of ${chartTotal} holdings ready` +
@@ -281,65 +308,83 @@ export function PortfolioView() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6">
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        {/* Left: value, chart, holdings */}
-        <div className="min-w-0">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-sm text-[color:var(--color-muted)]">Portfolio value</p>
-              <div className="mt-1 flex items-end gap-3">
-                <span className="tnum text-4xl font-semibold tracking-tight text-[color:var(--color-text)]">
-                  {hasQuotes ? formatCurrency(shownValue) : "—"}
-                </span>
-              </div>
-              <div className="mt-1 flex items-center gap-2 text-sm">
-                <Delta value={shownChange} pct={shownPct} />
-                <span className="text-[color:var(--color-faint)]">
-                  {changeLabel}
-                </span>
-              </div>
-              {options.positions.length > 0 && (
-                <p className="mt-1 text-[11px] text-[color:var(--color-faint)]">Stocks &amp; ETFs only — options are valued separately below.</p>
-              )}
-              {!hasQuotes && symbols.length > 0 && (
-                <p className="mt-1 text-xs text-[color:var(--color-muted)]">
-                  {quotesState.error
-                    ? "Live prices are catching up (free-tier rate limit) — retrying…"
-                    : "Fetching live prices…"}
-                </p>
-              )}
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                onClick={() => setImportOpen(true)}
-                className="rounded-lg border border-[color:var(--color-border)] px-3 py-2 text-sm font-medium text-[color:var(--color-text)] hover:bg-[color:var(--color-surface-2)]"
-              >
-                Import
-              </button>
-              <button
-                onClick={() => setDialogOpen(true)}
-                className="rounded-lg bg-[color:var(--color-brand)] px-4 py-2 text-sm font-semibold text-[color:var(--color-brand-ink)] hover:opacity-90"
-              >
-                + Add
-              </button>
-            </div>
-          </div>
+      {/* Headline: what happened today, in a sentence */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="tnum text-xs uppercase tracking-[0.04em] text-[color:var(--color-muted)]">{dateLine}</p>
+          <h1 className="mt-1.5 max-w-3xl text-xl font-semibold leading-snug text-[color:var(--color-text)] sm:text-[26px]">
+            {headline
+              ? headline.map((part, i) =>
+                  part.tone ? (
+                    <span key={i} className={`tnum ${part.tone === "up" ? "text-[color:var(--color-up)]" : "text-[color:var(--color-down)]"}`}>
+                      {part.text}
+                    </span>
+                  ) : (
+                    <span key={i}>{part.text}</span>
+                  ),
+                )
+              : !hasQuotes && symbols.length > 0
+                ? quotesState.error
+                  ? "Live prices are catching up (free-tier rate limit) — retrying…"
+                  : "Fetching live prices…"
+                : "Your portfolio"}
+          </h1>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            onClick={() => setImportOpen(true)}
+            className="min-h-10 rounded-lg border border-[color:var(--color-border)] px-3 text-sm font-medium text-[color:var(--color-text)] hover:bg-[color:var(--color-surface-2)]"
+          >
+            Import
+          </button>
+          <button
+            onClick={() => setDialogOpen(true)}
+            className="min-h-10 rounded-lg bg-[color:var(--color-brand)] px-4 text-sm font-semibold text-[color:var(--color-brand-ink)] hover:opacity-90"
+          >
+            + Trade
+          </button>
+        </div>
+      </div>
 
-          <div className="mt-4">
-            <PerformanceChart
-              points={series}
-              positive={chartUp}
-              onScrub={setScrub}
-              baseline={range === "1D" ? prevCloseValue : undefined}
-              emptyMessage={chartEmptyMessage}
-            />
-          </div>
-          <div className="mt-3">
-            <TimeframeTabs value={range} onChange={setRange} />
-          </div>
-          {chartNote && series.length >= 2 && (
-            <p className="mt-2 text-[11px] text-[color:var(--color-faint)]">{chartNote}</p>
-          )}
+      <div className="mt-4">
+        <KpiStrip summary={summary} positions={positions} holdings={holdings} hasQuotes={hasQuotes} historyEnabled={historyEnabled} />
+        {options.positions.length > 0 && (
+          <p className="mt-1.5 text-[11px] text-[color:var(--color-faint)]">Stocks &amp; ETFs only — options are valued separately below.</p>
+        )}
+      </div>
+
+      <div className="mt-5">
+        <WorthALook insights={insights} />
+      </div>
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_340px]">
+        {/* Left: chart, holdings */}
+        <div className="min-w-0">
+          <section className="rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3.5 py-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-[color:var(--color-text)]">Performance</p>
+                <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-sm">
+                  <span className="tnum font-semibold text-[color:var(--color-text)]">{hasQuotes ? formatCurrency(shownValue) : "—"}</span>
+                  <Delta value={shownChange} pct={shownPct} />
+                  <span className="text-xs text-[color:var(--color-muted)]">{changeLabel}</span>
+                </p>
+              </div>
+              <TimeframeTabs value={range} onChange={setRange} />
+            </div>
+            <div className="mt-2">
+              <PerformanceChart
+                points={series}
+                positive={chartUp}
+                onScrub={setScrub}
+                baseline={range === "1D" ? prevCloseValue : undefined}
+                emptyMessage={chartEmptyMessage}
+              />
+            </div>
+            {chartNote && series.length >= 2 && (
+              <p className="mt-1 text-[11px] text-[color:var(--color-muted)]">{chartNote}</p>
+            )}
+          </section>
 
           {migrated && !migrationNoticeDismissed && (
             <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-3 py-2 text-xs text-[color:var(--color-text)]">
@@ -386,11 +431,7 @@ export function PortfolioView() {
             </div>
           </div>
           <div className="mt-3">
-            <HoldingsTable
-              positions={positions}
-              candles={candles}
-              onRemoveSymbol={removeSymbol}
-            />
+            <HoldingsTable positions={positions} nextEarnings={nextEarnings} onRemoveSymbol={removeSymbol} />
           </div>
 
           <OptionsCard
@@ -413,11 +454,10 @@ export function PortfolioView() {
           </div>
         </div>
 
-        {/* Right: insights + macro news */}
-        <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
-          <AnalysisSummaryCard holdings={holdings} historyEnabled={historyEnabled} />
-          <EarningsCard symbols={symbols} weights={weights} />
-          <InsightsPanel insights={insights} />
+        {/* Right: risk, what's coming, news */}
+        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <RiskBar positions={positions} />
+          <EarningsCard weights={weights} data={earningsState.data} loading={earningsState.loading} />
           <MarketSnapshot />
         </div>
       </div>

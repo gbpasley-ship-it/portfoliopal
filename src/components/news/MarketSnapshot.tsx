@@ -18,7 +18,7 @@ export function MarketSnapshot() {
   const holdings = useHoldingRefs();
 
   return (
-    <section className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-surface-2)]/40 p-4 sm:p-5">
+    <section className="rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-3.5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-[color:var(--color-text)]">
           In the market today <span className="font-normal text-[color:var(--color-faint)]">· macro</span>

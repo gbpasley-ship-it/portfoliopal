@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useJson } from "@/hooks/useJson";
 import type { EarningsResponse } from "@/lib/api-types";
 import {
   UPCOMING_DAYS,
@@ -24,11 +23,16 @@ const weekday = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString
  * Dashboard card: earnings coming up for the user's holdings, and results
  * just reported vs consensus. Facts only — no read on what a result "means".
  */
-export function EarningsCard({ symbols, weights }: { symbols: string[]; weights: Record<string, number> }) {
-  const { data, loading } = useJson<EarningsResponse>(
-    symbols.length ? `/api/earnings?symbols=${symbols.join(",")}` : null,
-    { refreshMs: 30 * 60_000 },
-  );
+export function EarningsCard({
+  weights,
+  data,
+  loading,
+}: {
+  weights: Record<string, number>;
+  /** the page's `/api/earnings` response (shared with the holdings table's Next column) */
+  data: EarningsResponse | null;
+  loading: boolean;
+}) {
   const [today] = useState(() => marketDate(Date.now()));
   const [expanded, setExpanded] = useState(false);
 
@@ -39,7 +43,7 @@ export function EarningsCard({ symbols, weights }: { symbols: string[]; weights:
   const shown = expanded ? upcoming : upcoming.slice(0, SHOW);
 
   return (
-    <section className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-surface-2)]/40 p-4 sm:p-5">
+    <section className="rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-3.5">
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-sm font-semibold text-[color:var(--color-text)]">Earnings calendar</h2>
         <span className="text-[11px] text-[color:var(--color-faint)]">Your holdings · next {UPCOMING_DAYS} days</span>

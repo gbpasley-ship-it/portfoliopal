@@ -22,7 +22,7 @@ export function TimeframeTabs({
             onClick={() => onChange(k)}
             className={`tnum rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
               active
-                ? "bg-[color:var(--color-surface-2)] text-[color:var(--color-text)]"
+                ? "bg-[color:var(--color-elevated)] text-[color:var(--color-text)]"
                 : "text-[color:var(--color-muted)] hover:bg-[color:var(--color-surface)] hover:text-[color:var(--color-text)]"
             }`}
           >
