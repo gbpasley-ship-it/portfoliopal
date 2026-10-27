@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import { useJson } from "@/hooks/useJson";
 import { useCandles } from "@/hooks/useCandles";
-import { cacheAgeLabel } from "@/lib/chart-cache";
+import { chartStatusNote } from "@/lib/chart-cache";
 import type { NewsResponse, ProfilesResponse, QuotesResponse } from "@/lib/api-types";
 import type { RangeKey } from "@/lib/market/types";
 import { RANGE_CHANGE_LABEL } from "@/lib/market/ranges";
@@ -39,6 +39,7 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
   const quotesReady = quotesState.data != null;
   const symList = useMemo(() => [sym], [sym]);
   const candlesState = useCandles(symList, range, { enabled: quotesReady, refreshMs: 60000 });
+  const chartNote = chartStatusNote({ range, cachedAt: candlesState.cachedAt, delayMinutes: candlesState.data?.delayMinutes, now });
   const newsState = useJson<NewsResponse>(`/api/news?symbol=${sym}&limit=10`);
   const profileState = useJson<ProfilesResponse>(`/api/profile?symbol=${sym}`);
 
@@ -176,10 +177,8 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
           <div className="mt-3">
             <TimeframeTabs value={range} onChange={setRange} />
           </div>
-          {candlesState.cachedAt !== null && candles.length >= 2 && (
-            <p className="mt-2 text-[11px] text-[color:var(--color-faint)]">
-              Chart saved in this browser {cacheAgeLabel(candlesState.cachedAt, now)} · updating…
-            </p>
+          {chartNote && candles.length >= 2 && (
+            <p className="mt-2 text-[11px] text-[color:var(--color-faint)]">{chartNote}</p>
           )}
 
           {/* Your position */}

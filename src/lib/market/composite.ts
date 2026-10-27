@@ -1,5 +1,5 @@
 import "server-only";
-import type { CandleOptions, MarketDataProvider } from "./provider";
+import type { CandleOptions, CandleSource, MarketDataProvider } from "./provider";
 import type {
   Candle,
   CompanyProfile,
@@ -27,7 +27,7 @@ export class CompositeProvider implements MarketDataProvider {
 
   constructor(
     private readonly primary: MarketDataProvider,
-    private readonly candleProvider: MarketDataProvider,
+    private readonly candleProvider: CandleSource,
   ) {
     this.id = `${primary.id}+${candleProvider.id}`;
     this.isLive = primary.isLive;
@@ -39,6 +39,9 @@ export class CompositeProvider implements MarketDataProvider {
   }
   getCandles(symbols: string[], range: RangeKey, opts?: CandleOptions): Promise<Record<string, Candle[]>> {
     return this.candleProvider.getCandles(symbols, range, opts);
+  }
+  candleDelayMinutes(range: RangeKey): number {
+    return this.candleProvider.candleDelayMinutes?.(range) ?? 0;
   }
   getCompanyNews(symbol: string, opts?: { limit?: number }): Promise<NewsArticle[]> {
     return this.primary.getCompanyNews(symbol, opts);

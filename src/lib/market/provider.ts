@@ -22,7 +22,15 @@ export interface CandleOptions {
   signal?: AbortSignal;
 }
 
-export interface MarketDataProvider {
+/** Anything that can serve chart candles: a full provider, or a candles-only vendor (Alpaca). */
+export interface CandleSource {
+  readonly id: string;
+  getCandles(symbols: string[], range: RangeKey, opts?: CandleOptions): Promise<Record<string, Candle[]>>;
+  /** how many minutes this range's candles lag real time (undefined/0 = live) */
+  candleDelayMinutes?(range: RangeKey): number;
+}
+
+export interface MarketDataProvider extends CandleSource {
   /** stable id, e.g. "mock", "finnhub", "twelvedata" */
   readonly id: string;
   /** true when price data (quotes/candles) comes from a live vendor */

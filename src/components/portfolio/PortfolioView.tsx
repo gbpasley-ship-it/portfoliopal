@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import { useJson } from "@/hooks/useJson";
 import { useCandles } from "@/hooks/useCandles";
-import { cacheAgeLabel } from "@/lib/chart-cache";
+import { chartStatusNote } from "@/lib/chart-cache";
 import type { ProfilesResponse, QuotesResponse } from "@/lib/api-types";
 import type { CompanyProfile } from "@/lib/market/types";
 import type { RangeKey } from "@/lib/market/types";
@@ -159,6 +159,12 @@ export function PortfolioView() {
   // Also retry when the request for this range failed outright (e.g. a 429).
   const reloadCandles = candlesState.reload;
   const showingSaved = candlesState.cachedAt !== null;
+  const chartNote = chartStatusNote({
+    range,
+    cachedAt: candlesState.cachedAt,
+    delayMinutes: candlesState.data?.delayMinutes,
+    now,
+  });
   const candlesStalled =
     chartMissing.length > 0 ||
     showingSaved ||
@@ -263,7 +269,8 @@ export function PortfolioView() {
   const chartEmptyMessage =
     chartMissing.length > 0
       ? `Loading chart data… ${chartTotal - chartMissing.length} of ${chartTotal} holdings ready` +
-        (chartMissing.length > CHART_SYMBOLS_PER_MINUTE
+        // Only the per-symbol tier (Twelve Data, live) trickles in 8 a minute.
+        (chartMissing.length > CHART_SYMBOLS_PER_MINUTE && !candlesState.data?.delayMinutes
           ? ` · our free data plan sends ${CHART_SYMBOLS_PER_MINUTE} a minute, about ${Math.ceil(chartMissing.length / CHART_SYMBOLS_PER_MINUTE)} min`
           : "")
       : candlesState.error
@@ -330,10 +337,8 @@ export function PortfolioView() {
           <div className="mt-3">
             <TimeframeTabs value={range} onChange={setRange} />
           </div>
-          {showingSaved && candlesState.cachedAt !== null && series.length >= 2 && (
-            <p className="mt-2 text-[11px] text-[color:var(--color-faint)]">
-              Chart saved in this browser {cacheAgeLabel(candlesState.cachedAt, now)} · updating…
-            </p>
+          {chartNote && series.length >= 2 && (
+            <p className="mt-2 text-[11px] text-[color:var(--color-faint)]">{chartNote}</p>
           )}
 
           {migrated && !migrationNoticeDismissed && (

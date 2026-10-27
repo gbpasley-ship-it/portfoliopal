@@ -127,6 +127,10 @@ export class CachedProvider implements MarketDataProvider {
     return out;
   }
 
+  candleDelayMinutes(range: RangeKey): number {
+    return this.inner.candleDelayMinutes?.(range) ?? 0;
+  }
+
   private async cachedNews(key: string, fetcher: () => Promise<NewsArticle[]>): Promise<NewsArticle[]> {
     const now = Date.now();
     const hit = this.newsCache.get(key);

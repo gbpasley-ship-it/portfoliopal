@@ -21,6 +21,8 @@ export interface CandlesResponse {
   range: RangeKey;
   candles: Record<string, Candle[]>;
   live: boolean;
+  /** minutes these candles lag real time (e.g. 15 on Alpaca's free plan); 0/absent = live */
+  delayMinutes?: number;
   error?: string;
 }
 

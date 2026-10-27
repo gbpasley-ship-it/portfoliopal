@@ -150,3 +150,23 @@ export function cacheAgeLabel(savedAt: number, now: number): string {
   const days = Math.round(ms / DAY);
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
+
+/** Timeframes where a delayed feed visibly matters (daily bars barely move in 15 min). */
+const DELAY_SHOWN: RangeKey[] = ["4H", "1D", "1W"];
+
+/**
+ * The small note under a chart: a saved chart says how old it is; fresh data
+ * from a delayed feed (Alpaca's free plan) says by how much. null = nothing to say.
+ */
+export function chartStatusNote(opts: {
+  range: RangeKey;
+  cachedAt: number | null;
+  delayMinutes?: number;
+  now: number;
+}): string | null {
+  if (opts.cachedAt !== null) return `Chart saved in this browser ${cacheAgeLabel(opts.cachedAt, opts.now)} · updating…`;
+  if ((opts.delayMinutes ?? 0) > 0 && DELAY_SHOWN.includes(opts.range)) {
+    return `Chart delayed ${opts.delayMinutes} min · prices above are live`;
+  }
+  return null;
+}

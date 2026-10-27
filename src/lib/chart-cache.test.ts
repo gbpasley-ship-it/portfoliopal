@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CHART_CACHE_MAX_AGE,
   cacheAgeLabel,
+  chartStatusNote,
   parseChartCache,
   pickCandles,
   pruneChartCache,
@@ -79,5 +80,18 @@ describe("cacheAgeLabel", () => {
     expect(cacheAgeLabel(T0, T0 + 12 * MIN)).toBe("12 min ago");
     expect(cacheAgeLabel(T0, T0 + 3 * 60 * MIN)).toBe("3 h ago");
     expect(cacheAgeLabel(T0, T0 + 26 * 60 * MIN)).toBe("yesterday");
+  });
+});
+
+describe("chartStatusNote", () => {
+  it("prefers the saved-chart note, then a delay note on intraday timeframes", () => {
+    expect(chartStatusNote({ range: "1D", cachedAt: T0, delayMinutes: 15, now: T0 + 5 * MIN })).toBe(
+      "Chart saved in this browser 5 min ago · updating…",
+    );
+    expect(chartStatusNote({ range: "1D", cachedAt: null, delayMinutes: 15, now: T0 })).toBe(
+      "Chart delayed 15 min · prices above are live",
+    );
+    expect(chartStatusNote({ range: "1Y", cachedAt: null, delayMinutes: 15, now: T0 })).toBeNull();
+    expect(chartStatusNote({ range: "1D", cachedAt: null, delayMinutes: 0, now: T0 })).toBeNull();
   });
 });

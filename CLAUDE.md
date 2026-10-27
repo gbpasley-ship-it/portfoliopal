@@ -114,6 +114,14 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
   downloads a few shared base series (`BASE_SERIES` in `twelvedata/map.ts`: 5M–1H are
   slices of one 1-min series, 1M/1Y of one daily series), reuses each for its TTL, and
   throttles through `CreditLimiter` (waits ≤20s, then returns what it has).
+- **Chart candles: Alpaca for 4H–MAX** (`ALPACA_API_KEY_ID` + `ALPACA_API_SECRET_KEY`,
+  free "Basic" plan: 200 calls/min, SIP feed 15 min delayed). `AlpacaProvider` fetches
+  every symbol in ONE paged request per base series (`ALPACA_SERIES`: 5Min → 4H/1D,
+  30Min → 1W, 1Day → 1M/1Y, 1Week → MAX), regular hours only, gaps carried forward
+  within a session. `CandleRouter` sends 5M–1H to Twelve Data (live minute bars) and
+  falls back to Twelve Data if Alpaca fails. The chart says "Chart delayed 15 min"
+  on 4H/1D/1W (`delayMinutes` in `/api/candles`). Without Alpaca keys, Twelve Data
+  serves every timeframe as before.
 - **Never draw a partial portfolio chart.** `portfolioSeries` returns `[]` if any
   priced holding lacks candles; the UI shows "Loading chart data… N of M" and retries.
 - **Browser chart cache** (`lib/chart-cache.ts`, `useCandles`, `perch.chartCache.v1`):
