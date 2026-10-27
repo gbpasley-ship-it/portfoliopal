@@ -97,7 +97,10 @@ export class TwelveDataProvider implements MarketDataProvider {
       // Spend whatever credits are free now rather than waiting for a full
       // batch — leftover credits go straight to the next waiting chart.
       const n = await this.acquireUpTo(Math.min(this.limiter.perWindow, missing.length), started);
-      if (n === 0) break;
+      if (n === 0) {
+        console.warn(`[twelvedata] ${interval}: out of credits, ${missing.length} symbol(s) left for next time`);
+        break;
+      }
       const batch = missing.splice(0, n);
       try {
         const json = (await this.get("/time_series", {
@@ -108,6 +111,7 @@ export class TwelveDataProvider implements MarketDataProvider {
         })) as { status?: string; message?: string; code?: number };
         if (json && json.status === "error") {
           if (json.code === 429) this.limiter.block(Date.now());
+          console.warn(`[twelvedata] time_series ${interval} [${batch.join(",")}]: ${json.code} ${json.message}`);
           throw new Error(json.message || "Twelve Data time_series request failed");
         }
         const parsed = parseTimeSeriesResponse(json, batch);
@@ -115,6 +119,9 @@ export class TwelveDataProvider implements MarketDataProvider {
           const raw = (batch.length === 1 ? json : (json as Record<string, unknown>)[sym]) as
             | { status?: string; code?: number }
             | undefined;
+          if (raw?.status === "error") {
+            console.warn(`[twelvedata] time_series ${interval} ${sym}: ${raw.code} ${(raw as { message?: string }).message}`);
+          }
           if (raw?.status === "error" && raw.code === 429) {
             this.limiter.block(Date.now()); // per-symbol rate limit: retry later, don't cache
             continue;
