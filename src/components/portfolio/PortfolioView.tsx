@@ -172,13 +172,15 @@ export function PortfolioView() {
     return () => clearTimeout(id);
   }, [candlesStalled, reloadCandles, candlesState.data, candlesState.loading]);
   const windowRet = useMemo(() => windowReturn(series), [series]);
-  // The analysis card's year of history waits until this chart has loaded once
-  // (or 90s pass), so on a cold start the chart gets the free-tier budget first.
+  // The analysis card's year of history waits until this chart has loaded once,
+  // so on a cold start the chart gets the free-tier budget first. The timeout is
+  // only a backstop for a chart that can't complete (e.g. a holding the chart
+  // vendor doesn't cover) — keep it well past a normal cold load.
   const chartReady = candlesForRange && chartMissing.length === 0 && series.length >= 2;
   const [historyEnabled, setHistoryEnabled] = useState(false);
   if (chartReady && !historyEnabled) setHistoryEnabled(true);
   useEffect(() => {
-    const id = setTimeout(() => setHistoryEnabled(true), 90_000);
+    const id = setTimeout(() => setHistoryEnabled(true), 4 * 60_000);
     return () => clearTimeout(id);
   }, []);
 
