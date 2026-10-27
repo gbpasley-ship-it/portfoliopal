@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo } from "react";
 import { useJson } from "@/hooks/useJson";
-import type { CandlesResponse, ProfilesResponse, QuotesResponse } from "@/lib/api-types";
+import { useCandles } from "@/hooks/useCandles";
+import type { ProfilesResponse, QuotesResponse } from "@/lib/api-types";
 import { aggregatePositions, sharesBySymbol, uniqueSymbols } from "@/lib/portfolio/math";
 import { BENCHMARK, analyzePortfolio, type PortfolioAnalytics } from "@/lib/portfolio/analytics";
 import type { Holding } from "@/lib/portfolio/types";
@@ -35,12 +36,11 @@ export function usePortfolioAnalytics(
   const quotes = useJson<QuotesResponse>(symbols.length ? `/api/quote?symbols=${q}` : null, { refreshMs: 60000 });
   const profiles = useJson<ProfilesResponse>(symbols.length ? `/api/profile?symbols=${q}` : null);
   const historySymbols = useMemo(
-    () => (symbols.includes(BENCHMARK) ? symbols : [...symbols, BENCHMARK]).join(","),
+    () => (symbols.includes(BENCHMARK) ? symbols : [...symbols, BENCHMARK]),
     [symbols],
   );
-  const candles = useJson<CandlesResponse>(
-    historyEnabled && symbols.length && quotes.data ? `/api/candles?symbols=${historySymbols}&range=1Y` : null,
-  );
+  // A year of history saved in this browser is used right away; fresh data replaces it.
+  const candles = useCandles(historySymbols, "1Y", { enabled: historyEnabled && symbols.length > 0 && quotes.data != null });
 
   const quoteMap = useMemo(() => quotes.data?.quotes ?? {}, [quotes.data]);
   const priced = useMemo(
@@ -55,7 +55,8 @@ export function usePortfolioAnalytics(
   }, [candles.data, priced]);
 
   const reload = candles.reload;
-  const stalled = pendingHistory.length > 0 || (!candles.loading && candles.error !== null);
+  const stalled =
+    pendingHistory.length > 0 || candles.cachedAt !== null || (!candles.loading && candles.error !== null);
   useEffect(() => {
     if (!stalled) return;
     const id = setTimeout(reload, 15_000);

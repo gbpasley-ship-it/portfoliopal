@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import { useJson } from "@/hooks/useJson";
-import { useDebounce } from "@/hooks/useDebounce";
-import type { CandlesResponse, ProfilesResponse, QuotesResponse } from "@/lib/api-types";
+import { useCandles } from "@/hooks/useCandles";
+import { cacheAgeLabel } from "@/lib/chart-cache";
+import type { ProfilesResponse, QuotesResponse } from "@/lib/api-types";
 import type { CompanyProfile } from "@/lib/market/types";
 import type { RangeKey } from "@/lib/market/types";
 import { RANGE_CHANGE_LABEL } from "@/lib/market/ranges";
@@ -88,7 +89,6 @@ export function PortfolioView() {
   };
 
   const symbols = useMemo(() => uniqueSymbols(holdings).sort(), [holdings]);
-  const symbolQuery = symbols.join(",");
   // Prices + profiles also cover option underlyings you don't hold as stock.
   const quoteQuery = useMemo(
     () => [...new Set([...symbols, ...options.positions.map((p) => p.underlying)])].sort().join(","),
@@ -101,16 +101,10 @@ export function PortfolioView() {
     { refreshMs: 60000 },
   );
   const quotesReady = quotesState.data != null;
-  // Debounce range so clicking through timeframes doesn't fire a fetch per click.
-  const debouncedRange = useDebounce(range, 350);
   // Fetch candles only AFTER quotes have loaded, so on a cold start quotes get
   // first claim on the rate-limit budget (prices matter more than the chart).
-  const candlesState = useJson<CandlesResponse>(
-    symbols.length && quotesReady
-      ? `/api/candles?symbols=${symbolQuery}&range=${debouncedRange}`
-      : null,
-    { refreshMs: 60000 },
-  );
+  // A chart saved in this browser shows meanwhile (labeled with its age).
+  const candlesState = useCandles(symbols, range, { enabled: quotesReady, refreshMs: 60000 });
   const profilesState = useJson<ProfilesResponse>(
     quoteQuery ? `/api/profile?symbols=${quoteQuery}` : null,
   );
@@ -160,12 +154,15 @@ export function PortfolioView() {
     () => (candlesForRange ? missingCandleSymbols(chartShares, candles) : []),
     [chartShares, candles, candlesForRange],
   );
-  // Free-tier chart data arrives in batches; while holdings are still missing,
-  // check back sooner than the normal 60s poll.
+  // Free-tier chart data arrives in batches; while holdings are still missing
+  // (or a saved chart is standing in), check back sooner than the 60s poll.
   // Also retry when the request for this range failed outright (e.g. a 429).
   const reloadCandles = candlesState.reload;
+  const showingSaved = candlesState.cachedAt !== null;
   const candlesStalled =
-    chartMissing.length > 0 || (!candlesForRange && !candlesState.loading && candlesState.error !== null);
+    chartMissing.length > 0 ||
+    showingSaved ||
+    (!candlesForRange && !candlesState.loading && candlesState.error !== null);
   useEffect(() => {
     if (!candlesStalled) return;
     const id = setTimeout(reloadCandles, 15_000);
@@ -176,7 +173,7 @@ export function PortfolioView() {
   // so on a cold start the chart gets the free-tier budget first. The timeout is
   // only a backstop for a chart that can't complete (e.g. a holding the chart
   // vendor doesn't cover) — keep it well past a normal cold load.
-  const chartReady = candlesForRange && chartMissing.length === 0 && series.length >= 2;
+  const chartReady = candlesForRange && !showingSaved && chartMissing.length === 0 && series.length >= 2;
   const [historyEnabled, setHistoryEnabled] = useState(false);
   if (chartReady && !historyEnabled) setHistoryEnabled(true);
   useEffect(() => {
@@ -333,6 +330,11 @@ export function PortfolioView() {
           <div className="mt-3">
             <TimeframeTabs value={range} onChange={setRange} />
           </div>
+          {showingSaved && candlesState.cachedAt !== null && series.length >= 2 && (
+            <p className="mt-2 text-[11px] text-[color:var(--color-faint)]">
+              Chart saved in this browser {cacheAgeLabel(candlesState.cachedAt, now)} · updating…
+            </p>
+          )}
 
           {migrated && !migrationNoticeDismissed && (
             <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-3 py-2 text-xs text-[color:var(--color-text)]">

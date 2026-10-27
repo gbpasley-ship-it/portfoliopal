@@ -116,6 +116,11 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
   throttles through `CreditLimiter` (waits ≤20s, then returns what it has).
 - **Never draw a partial portfolio chart.** `portfolioSeries` returns `[]` if any
   priced holding lacks candles; the UI shows "Loading chart data… N of M" and retries.
+- **Browser chart cache** (`lib/chart-cache.ts`, `useCandles`, `perch.chartCache.v1`):
+  every complete chart load is saved in the browser; next visit a saved set that
+  covers EVERY symbol is drawn instantly, labeled "Chart saved in this browser
+  N min ago · updating…", until fresh data replaces it. Per-timeframe max ages
+  (`CHART_CACHE_MAX_AGE`); "clear all" wipes it. All candle reads go through `useCandles`.
   "Today" (1D) is always measured from yesterday's close, matching the holdings table.
 - **Market news is filtered to finance stories** (`isFinanceStory` in `finnhub/map.ts`);
   Finnhub's "general" feed otherwise includes non-market world/politics news.

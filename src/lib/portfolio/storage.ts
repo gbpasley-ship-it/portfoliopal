@@ -4,6 +4,7 @@ import type { Holding, Trade } from "./types";
 import type { VisitSnapshot } from "./since-last";
 import { cleanTrade, isValidHolding, isValidTrade } from "./backup";
 import { holdingsToTrades } from "./ledger";
+import { parseChartCache, type ChartCache } from "../chart-cache";
 
 /**
  * Manual-entry v1: holdings live in the browser (localStorage), not on a
@@ -197,4 +198,44 @@ export function saveOptionMarks(marks: Record<string, OptionMark>): void {
   } catch {
     // non-fatal
   }
+}
+
+/**
+ * Saved chart candles (see `lib/chart-cache.ts`): market data only, kept so a
+ * returning visitor sees their chart instantly instead of waiting on the free
+ * tier. Read once per page load and kept in memory.
+ */
+const CHART_CACHE_KEY = "perch.chartCache.v1";
+let chartCacheMemo: ChartCache | null = null;
+
+export function loadChartCache(): ChartCache {
+  if (chartCacheMemo) return chartCacheMemo;
+  if (typeof window === "undefined") return {};
+  try {
+    chartCacheMemo = parseChartCache(JSON.parse(window.localStorage.getItem(CHART_CACHE_KEY) ?? "{}"));
+  } catch {
+    chartCacheMemo = {};
+  }
+  return chartCacheMemo;
+}
+
+export function saveChartCache(cache: ChartCache): void {
+  chartCacheMemo = cache;
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CHART_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // Storage full: the cache is a convenience — drop it rather than crowd out holdings.
+    try {
+      window.localStorage.removeItem(CHART_CACHE_KEY);
+    } catch {}
+  }
+}
+
+export function clearChartCache(): void {
+  chartCacheMemo = {};
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(CHART_CACHE_KEY);
+  } catch {}
 }

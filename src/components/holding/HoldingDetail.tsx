@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import { useJson } from "@/hooks/useJson";
-import { useDebounce } from "@/hooks/useDebounce";
-import type { CandlesResponse, NewsResponse, ProfilesResponse, QuotesResponse } from "@/lib/api-types";
+import { useCandles } from "@/hooks/useCandles";
+import { cacheAgeLabel } from "@/lib/chart-cache";
+import type { NewsResponse, ProfilesResponse, QuotesResponse } from "@/lib/api-types";
 import type { RangeKey } from "@/lib/market/types";
 import { RANGE_CHANGE_LABEL } from "@/lib/market/ranges";
 import { aggregatePositions } from "@/lib/portfolio/math";
@@ -36,11 +37,8 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
 
   const quotesState = useJson<QuotesResponse>(`/api/quote?symbol=${sym}`, { refreshMs: 60000 });
   const quotesReady = quotesState.data != null;
-  const debouncedRange = useDebounce(range, 350);
-  const candlesState = useJson<CandlesResponse>(
-    quotesReady ? `/api/candles?symbol=${sym}&range=${debouncedRange}` : null,
-    { refreshMs: 60000 },
-  );
+  const symList = useMemo(() => [sym], [sym]);
+  const candlesState = useCandles(symList, range, { enabled: quotesReady, refreshMs: 60000 });
   const newsState = useJson<NewsResponse>(`/api/news?symbol=${sym}&limit=10`);
   const profileState = useJson<ProfilesResponse>(`/api/profile?symbol=${sym}`);
 
@@ -178,6 +176,11 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
           <div className="mt-3">
             <TimeframeTabs value={range} onChange={setRange} />
           </div>
+          {candlesState.cachedAt !== null && candles.length >= 2 && (
+            <p className="mt-2 text-[11px] text-[color:var(--color-faint)]">
+              Chart saved in this browser {cacheAgeLabel(candlesState.cachedAt, now)} · updating…
+            </p>
+          )}
 
           {/* Your position */}
           <div className="mt-6">

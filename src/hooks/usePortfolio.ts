@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { hasStoredPortfolio, loadTrades, newId, saveTrades } from "@/lib/portfolio/storage";
+import { clearChartCache, hasStoredPortfolio, loadTrades, newId, saveTrades } from "@/lib/portfolio/storage";
 import { sampleTrades } from "@/lib/portfolio/sample";
 import { computeBook, holdingsToTrades, type LedgerIssue } from "@/lib/portfolio/ledger";
 import type { OptionsResult } from "@/lib/portfolio/options";
@@ -119,6 +119,7 @@ export function usePortfolio(): PortfolioApi {
   }, [commit]);
 
   const clearAll = useCallback(() => {
+    clearChartCache(); // saved charts would still hint at what you held
     setTrades(commit([]));
   }, [commit]);
 
