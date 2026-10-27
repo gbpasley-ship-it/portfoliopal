@@ -1,4 +1,4 @@
-import type { MarketDataProvider } from "../provider";
+import type { CandleOptions, MarketDataProvider } from "../provider";
 import type {
   Candle,
   CompanyProfile,
@@ -77,7 +77,7 @@ export class TwelveDataProvider implements MarketDataProvider {
    * cover every symbol within MAX_WAIT_MS, the rest are simply left out — the
    * caller treats them as "not loaded yet" and retries, never as zero.
    */
-  async getCandles(symbols: string[], range: RangeKey): Promise<Record<string, Candle[]>> {
+  async getCandles(symbols: string[], range: RangeKey, opts?: CandleOptions): Promise<Record<string, Candle[]>> {
     const uniq = TwelveDataProvider.clean(symbols);
     if (uniq.length === 0) return {};
     const { interval, outputsize } = rangeToInterval(range);
@@ -96,8 +96,9 @@ export class TwelveDataProvider implements MarketDataProvider {
     while (missing.length) {
       // Spend whatever credits are free now rather than waiting for a full
       // batch — leftover credits go straight to the next waiting chart.
-      const n = await this.acquireUpTo(Math.min(this.limiter.perWindow, missing.length), started);
+      const n = await this.acquireUpTo(Math.min(this.limiter.perWindow, missing.length), started, opts?.signal);
       if (n === 0) {
+        if (opts?.signal?.aborted) break; // nobody is waiting for these any more
         console.warn(`[twelvedata] ${interval}: out of credits, ${missing.length} symbol(s) left for next time`);
         break;
       }
@@ -151,10 +152,11 @@ export class TwelveDataProvider implements MarketDataProvider {
   /**
    * Waits (up to MAX_WAIT_MS since `started`) for at least one credit, then
    * claims as many as are free, up to `max`. Returns how many it claimed (0 =
-   * gave up).
+   * gave up, or the caller went away).
    */
-  private async acquireUpTo(max: number, started: number): Promise<number> {
+  private async acquireUpTo(max: number, started: number, signal?: AbortSignal): Promise<number> {
     for (;;) {
+      if (signal?.aborted) return 0;
       const now = Date.now();
       const n = Math.min(max, this.limiter.available(now));
       if (n > 0) {

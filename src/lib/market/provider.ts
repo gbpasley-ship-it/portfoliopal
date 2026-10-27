@@ -17,6 +17,11 @@ import type {
  * swapping vendors means writing one new implementation of this interface, and
  * nothing else changes.
  */
+export interface CandleOptions {
+  /** aborted when the browser stops waiting (closed tab, switched timeframe) — stop spending rate-limit budget on it */
+  signal?: AbortSignal;
+}
+
 export interface MarketDataProvider {
   /** stable id, e.g. "mock", "finnhub", "twelvedata" */
   readonly id: string;
@@ -27,7 +32,7 @@ export interface MarketDataProvider {
 
   getQuotes(symbols: string[]): Promise<Record<string, Quote>>;
   /** Batched: real vendors are rate-limited, so candles are fetched per request, not per symbol. */
-  getCandles(symbols: string[], range: RangeKey): Promise<Record<string, Candle[]>>;
+  getCandles(symbols: string[], range: RangeKey, opts?: CandleOptions): Promise<Record<string, Candle[]>>;
   getCompanyNews(symbol: string, opts?: { limit?: number }): Promise<NewsArticle[]>;
   getMarketNews(opts?: { limit?: number }): Promise<NewsArticle[]>;
   searchSymbols(query: string): Promise<SymbolInfo[]>;

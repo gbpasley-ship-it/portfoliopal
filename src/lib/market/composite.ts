@@ -1,5 +1,5 @@
 import "server-only";
-import type { MarketDataProvider } from "./provider";
+import type { CandleOptions, MarketDataProvider } from "./provider";
 import type {
   Candle,
   CompanyProfile,
@@ -37,8 +37,8 @@ export class CompositeProvider implements MarketDataProvider {
   getQuotes(symbols: string[]): Promise<Record<string, Quote>> {
     return this.primary.getQuotes(symbols);
   }
-  getCandles(symbols: string[], range: RangeKey): Promise<Record<string, Candle[]>> {
-    return this.candleProvider.getCandles(symbols, range);
+  getCandles(symbols: string[], range: RangeKey, opts?: CandleOptions): Promise<Record<string, Candle[]>> {
+    return this.candleProvider.getCandles(symbols, range, opts);
   }
   getCompanyNews(symbol: string, opts?: { limit?: number }): Promise<NewsArticle[]> {
     return this.primary.getCompanyNews(symbol, opts);

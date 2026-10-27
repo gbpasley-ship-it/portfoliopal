@@ -18,7 +18,7 @@ export async function GET(req: Request) {
 
   const provider = getProvider();
   try {
-    const candles = symbols.length ? await provider.getCandles(symbols, rangeParam) : {};
+    const candles = symbols.length ? await provider.getCandles(symbols, rangeParam, { signal: req.signal }) : {};
     return NextResponse.json({ range: rangeParam, candles, live: provider.isLive });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Failed to load candles";

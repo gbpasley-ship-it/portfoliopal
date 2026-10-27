@@ -1,5 +1,5 @@
 import "server-only";
-import type { MarketDataProvider } from "./provider";
+import type { CandleOptions, MarketDataProvider } from "./provider";
 import type {
   Candle,
   CompanyProfile,
@@ -89,7 +89,7 @@ export class CachedProvider implements MarketDataProvider {
     return out;
   }
 
-  async getCandles(symbols: string[], range: RangeKey): Promise<Record<string, Candle[]>> {
+  async getCandles(symbols: string[], range: RangeKey, opts?: CandleOptions): Promise<Record<string, Candle[]>> {
     const now = Date.now();
     const out: Record<string, Candle[]> = {};
     const missing: string[] = [];
@@ -102,7 +102,7 @@ export class CachedProvider implements MarketDataProvider {
     if (missing.length === 0) return out;
 
     try {
-      const fetched = await this.inner.getCandles(missing, range);
+      const fetched = await this.inner.getCandles(missing, range, opts);
       for (const sym of missing) {
         const key = `${range}|${sym}`;
         if (fetched[sym] && fetched[sym].length > 0) {

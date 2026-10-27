@@ -30,6 +30,19 @@ describe("TwelveDataProvider.getCandles credit use", () => {
     expect(Object.keys(r).sort()).toEqual(["D", "E", "F", "G", "H"]);
   });
 
+  it("spends nothing on a request the browser has abandoned", async () => {
+    const batches = mockTimeSeries();
+    const p = new TwelveDataProvider("test");
+    const ctrl = new AbortController();
+    ctrl.abort();
+    const r = await p.getCandles(["A", "B"], "1Y", { signal: ctrl.signal });
+    expect(batches).toHaveLength(0);
+    expect(r).toEqual({});
+    // …and the credits are still there for the next request.
+    await p.getCandles(["C", "D", "E", "F", "G", "H", "I", "J"], "1Y");
+    expect(batches[0]).toHaveLength(8);
+  });
+
   it("reuses a downloaded series without spending credits", async () => {
     const batches = mockTimeSeries();
     const p = new TwelveDataProvider("test");
