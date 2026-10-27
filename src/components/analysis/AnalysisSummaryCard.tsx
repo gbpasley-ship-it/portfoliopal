@@ -6,9 +6,13 @@ import type { Holding } from "@/lib/portfolio/types";
 import { ScoreRing } from "./ScoreRing";
 import { METRIC_INFO, fmtPct, metricTone, metricValue } from "./metrics";
 
-/** Compact dashboard teaser for the Analysis tab — the whole card links there. */
-export function AnalysisSummaryCard({ holdings }: { holdings: Holding[] }) {
-  const { analytics } = usePortfolioAnalytics(holdings);
+/**
+ * Compact dashboard teaser for the Analysis tab — the whole card links there.
+ * `historyEnabled` holds back its year-of-history fetch while the portfolio
+ * chart is still loading (both draw on the same free-tier budget).
+ */
+export function AnalysisSummaryCard({ holdings, historyEnabled = true }: { holdings: Holding[]; historyEnabled?: boolean }) {
+  const { analytics } = usePortfolioAnalytics(holdings, { historyEnabled });
   const d = analytics?.diversification;
   const sharpe = analytics?.portfolio?.sharpe ?? NaN;
   const tone = metricTone("sharpe", sharpe);

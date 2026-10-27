@@ -45,6 +45,9 @@ import { InsightsPanel } from "@/components/insights/InsightsPanel";
 import { MarketSnapshot } from "@/components/news/MarketSnapshot";
 import { Delta } from "@/components/ui/Delta";
 
+/** Twelve Data free tier: 8 credits a minute, one per symbol. */
+const CHART_SYMBOLS_PER_MINUTE = 8;
+
 export function PortfolioView() {
   const {
     trades,
@@ -169,6 +172,15 @@ export function PortfolioView() {
     return () => clearTimeout(id);
   }, [candlesStalled, reloadCandles, candlesState.data, candlesState.loading]);
   const windowRet = useMemo(() => windowReturn(series), [series]);
+  // The analysis card's year of history waits until this chart has loaded once
+  // (or 90s pass), so on a cold start the chart gets the free-tier budget first.
+  const chartReady = candlesForRange && chartMissing.length === 0 && series.length >= 2;
+  const [historyEnabled, setHistoryEnabled] = useState(false);
+  if (chartReady && !historyEnabled) setHistoryEnabled(true);
+  useEffect(() => {
+    const id = setTimeout(() => setHistoryEnabled(true), 90_000);
+    return () => clearTimeout(id);
+  }, []);
 
   const insights = useMemo(
     () =>
@@ -251,7 +263,10 @@ export function PortfolioView() {
   const chartTotal = Object.keys(chartShares).length;
   const chartEmptyMessage =
     chartMissing.length > 0
-      ? `Loading chart data… ${chartTotal - chartMissing.length} of ${chartTotal} holdings ready`
+      ? `Loading chart data… ${chartTotal - chartMissing.length} of ${chartTotal} holdings ready` +
+        (chartMissing.length > CHART_SYMBOLS_PER_MINUTE
+          ? ` · our free data plan sends ${CHART_SYMBOLS_PER_MINUTE} a minute, about ${Math.ceil(chartMissing.length / CHART_SYMBOLS_PER_MINUTE)} min`
+          : "")
       : candlesState.error
         ? "Chart data is catching up (free-tier rate limit) — retrying…"
         : !candlesForRange && quotesReady
@@ -391,7 +406,7 @@ export function PortfolioView() {
 
         {/* Right: insights + macro news */}
         <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
-          <AnalysisSummaryCard holdings={holdings} />
+          <AnalysisSummaryCard holdings={holdings} historyEnabled={historyEnabled} />
           <EarningsCard symbols={symbols} weights={weights} />
           <InsightsPanel insights={insights} />
           <MarketSnapshot />

@@ -22,8 +22,14 @@ export interface AnalyticsState {
  * runs the pure analysis. Daily candles are cached for hours server-side, so
  * this is cheap after the first load; while the free-tier rate limit is still
  * delivering them, it retries every 15s and reports what's pending.
+ * The home summary card defers the history (`historyEnabled: false`) until the
+ * main chart has loaded, so the two don't split the same per-minute budget.
  */
-export function usePortfolioAnalytics(holdings: Holding[]): AnalyticsState {
+export function usePortfolioAnalytics(
+  holdings: Holding[],
+  /** false = don't fetch the year of history yet (lets the home chart load first) */
+  { historyEnabled = true }: { historyEnabled?: boolean } = {},
+): AnalyticsState {
   const symbols = useMemo(() => uniqueSymbols(holdings).sort(), [holdings]);
   const q = symbols.join(",");
   const quotes = useJson<QuotesResponse>(symbols.length ? `/api/quote?symbols=${q}` : null, { refreshMs: 60000 });
@@ -33,7 +39,7 @@ export function usePortfolioAnalytics(holdings: Holding[]): AnalyticsState {
     [symbols],
   );
   const candles = useJson<CandlesResponse>(
-    symbols.length && quotes.data ? `/api/candles?symbols=${historySymbols}&range=1Y` : null,
+    historyEnabled && symbols.length && quotes.data ? `/api/candles?symbols=${historySymbols}&range=1Y` : null,
   );
 
   const quoteMap = useMemo(() => quotes.data?.quotes ?? {}, [quotes.data]);

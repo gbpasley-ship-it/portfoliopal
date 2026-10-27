@@ -94,8 +94,11 @@ export class TwelveDataProvider implements MarketDataProvider {
     const started = Date.now();
     let firstError: unknown = null;
     while (missing.length) {
-      const batch = missing.splice(0, Math.min(this.limiter.perWindow, missing.length));
-      if (!(await this.acquire(batch.length, started))) break;
+      // Spend whatever credits are free now rather than waiting for a full
+      // batch — leftover credits go straight to the next waiting chart.
+      const n = await this.acquireUpTo(Math.min(this.limiter.perWindow, missing.length), started);
+      if (n === 0) break;
+      const batch = missing.splice(0, n);
       try {
         const json = (await this.get("/time_series", {
           symbol: batch.join(","),
@@ -138,16 +141,21 @@ export class TwelveDataProvider implements MarketDataProvider {
     return out;
   }
 
-  /** Waits (up to MAX_WAIT_MS since `started`) for `n` credits, then claims them. */
-  private async acquire(n: number, started: number): Promise<boolean> {
+  /**
+   * Waits (up to MAX_WAIT_MS since `started`) for at least one credit, then
+   * claims as many as are free, up to `max`. Returns how many it claimed (0 =
+   * gave up).
+   */
+  private async acquireUpTo(max: number, started: number): Promise<number> {
     for (;;) {
       const now = Date.now();
-      const wait = this.limiter.waitFor(n, now);
-      if (wait === 0) {
+      const n = Math.min(max, this.limiter.available(now));
+      if (n > 0) {
         this.limiter.take(n, now);
-        return true;
+        return n;
       }
-      if (now + wait - started > MAX_WAIT_MS) return false;
+      const wait = this.limiter.waitFor(1, now);
+      if (now + wait - started > MAX_WAIT_MS) return 0;
       await new Promise((r) => setTimeout(r, wait + 50));
     }
   }
