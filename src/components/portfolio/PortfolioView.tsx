@@ -353,10 +353,6 @@ export function PortfolioView() {
         )}
       </div>
 
-      <div className="mt-5">
-        <WorthALook insights={insights} />
-      </div>
-
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_340px]">
         {/* Left: chart, holdings */}
         <div className="min-w-0">
@@ -385,6 +381,10 @@ export function PortfolioView() {
               <p className="mt-1 text-[11px] text-[color:var(--color-muted)]">{chartNote}</p>
             )}
           </section>
+
+          <div className="mt-5">
+            <WorthALook insights={insights} />
+          </div>
 
           {migrated && !migrationNoticeDismissed && (
             <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-3 py-2 text-xs text-[color:var(--color-text)]">
