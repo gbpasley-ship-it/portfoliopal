@@ -411,7 +411,7 @@ export function PortfolioView() {
           </section>
 
           <div className="mt-5">
-            <WorthALook insights={insights} />
+            <WorthALook insights={insights} positions={positions} summary={summary} />
           </div>
 
           {migrated && !migrationNoticeDismissed && (
