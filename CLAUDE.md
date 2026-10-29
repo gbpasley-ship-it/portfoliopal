@@ -20,7 +20,11 @@ npm run check       # typecheck + lint + test  ← run this before calling work 
 ## Stack
 
 - Next.js 16 (App Router, `src/` dir) · React 19 · TypeScript (strict)
-- Tailwind v4 (tokens in `src/app/globals.css` `@theme`)
+- Tailwind v4 (tokens in `src/app/globals.css` `@theme`). Dark is the default;
+  light mode ("Mist") overrides the same tokens under `:root[data-theme="light"]`,
+  toggled by `ThemeToggle` in the header and saved in `perch.theme.v1`
+  (`lib/theme.ts`; applied in `<head>` before paint). Never hard-code colors in
+  components — use tokens (accent as TEXT is `--color-brand-text`).
 - Vitest for unit tests
 - No market-data SDK — everything goes through our own provider interface
 

@@ -143,7 +143,7 @@ export function SinceLastVisitDialog({
                       {a.source} · {formatRelativeTime(a.publishedAt)}
                     </span>
                     {tags.map((t) => (
-                      <span key={t} className="tnum rounded border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-1 font-semibold text-[color:var(--color-brand)]">
+                      <span key={t} className="tnum rounded border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-1 font-semibold text-[color:var(--color-brand-text)]">
                         {t}
                       </span>
                     ))}
@@ -171,7 +171,7 @@ export function SinceLastVisitDialog({
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[color:var(--color-border)] px-5 py-3">
           <button
             onClick={askPerch}
-            className="rounded-lg border border-[color:var(--color-border)] px-3 py-2 text-sm font-medium text-[color:var(--color-brand)] hover:bg-[color:var(--color-surface-2)]"
+            className="rounded-lg border border-[color:var(--color-border)] px-3 py-2 text-sm font-medium text-[color:var(--color-brand-text)] hover:bg-[color:var(--color-surface-2)]"
           >
             ✦ Ask Perch about this
           </button>

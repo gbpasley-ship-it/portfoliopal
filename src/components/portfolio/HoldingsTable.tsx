@@ -132,7 +132,7 @@ export function HoldingsTable({
               <div className="tnum hidden text-right text-xs sm:block">
                 {next ? (
                   <span
-                    className={next.daysAway <= 7 ? "text-[color:var(--color-brand)]" : "text-[color:var(--color-muted)]"}
+                    className={next.daysAway <= 7 ? "text-[color:var(--color-brand-text)]" : "text-[color:var(--color-muted)]"}
                     title={`Earnings in ${next.daysAway} day${next.daysAway === 1 ? "" : "s"}`}
                   >
                     ER {shortDate(next.date)}

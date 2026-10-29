@@ -33,7 +33,7 @@ export function AnalysisView() {
     return (
       <Shell>
         <p className={`${card} text-sm text-[color:var(--color-muted)]`}>
-          Add holdings on the <Link href="/" className="text-[color:var(--color-brand)] hover:underline">Portfolio</Link> tab
+          Add holdings on the <Link href="/" className="text-[color:var(--color-brand-text)] hover:underline">Portfolio</Link> tab
           to see your diversification score and risk ratios.
         </p>
       </Shell>
@@ -197,7 +197,7 @@ function GrowthCard({ a }: { a: PortfolioAnalytics }) {
         >
           <line x1="0" x2={geom.W} y1={geom.y100} y2={geom.y100} stroke="var(--color-border)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
           <path d={geom.bench} fill="none" stroke="var(--color-muted)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" opacity="0.8" />
-          <path d={geom.you} fill="none" stroke="var(--color-brand)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          <path d={geom.you} fill="none" stroke="var(--color-brand-text)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
           {hover !== null && (
             <line x1={geom.x(hover)} x2={geom.x(hover)} y1="0" y2={geom.H} stroke="var(--color-faint)" vectorEffect="non-scaling-stroke" />
           )}
@@ -361,7 +361,9 @@ function corrColor(rho: number): string {
   if (!Number.isFinite(rho)) return "var(--color-surface)";
   // 0 → neutral surface, +1 → strong green (move together), negative → red (move opposite)
   const a = Math.min(1, Math.abs(rho));
-  return rho >= 0 ? `rgba(0, 200, 5, ${0.08 + a * 0.55})` : `rgba(255, 90, 95, ${0.08 + a * 0.55})`;
+  const pct = Math.round((0.08 + a * 0.55) * 100);
+  // Theme-aware: mixes the current up/down color into transparency.
+  return `color-mix(in srgb, var(${rho >= 0 ? "--color-up" : "--color-down"}) ${pct}%, transparent)`;
 }
 
 function CorrelationCard({ a }: { a: PortfolioAnalytics }) {

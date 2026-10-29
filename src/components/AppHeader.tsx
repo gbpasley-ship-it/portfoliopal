@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/ui/Logo";
 import { DemoBadge } from "@/components/ui/DemoBadge";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAssistant } from "@/components/assistant/AssistantProvider";
 
 const NAV = [
@@ -44,6 +45,7 @@ export function AppHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-3">
           <DemoBadge />
+          <ThemeToggle />
           <button
             onClick={openAssistant}
             className="hidden min-h-9 rounded-lg border sm:inline-flex sm:items-center border-[color:var(--color-border)] px-3 text-sm font-semibold text-[color:var(--color-text)] hover:bg-[color:var(--color-surface-2)]"

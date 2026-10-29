@@ -381,7 +381,7 @@ export function ImportHoldingsDialog({
                     }}
                   />
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-                    <button onClick={downloadTemplate} className="font-medium text-[color:var(--color-brand)] hover:underline">
+                    <button onClick={downloadTemplate} className="font-medium text-[color:var(--color-brand-text)] hover:underline">
                       Download template
                     </button>
                     <button

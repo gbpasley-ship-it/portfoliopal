@@ -30,7 +30,7 @@ export function NewsCard({ article, holdings = [] }: { article: NewsArticle; hol
           title={micro ? "Micro — news about a specific company you can own" : "Macro — market- or economy-wide news"}
           className={
             micro
-              ? "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide border border-[color:var(--color-brand)]/40 text-[color:var(--color-brand)]"
+              ? "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide border border-[color:var(--color-brand)]/40 text-[color:var(--color-brand-text)]"
               : "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide border border-[color:var(--color-border)] text-[color:var(--color-muted)]"
           }
         >
@@ -79,7 +79,7 @@ export function NewsCard({ article, holdings = [] }: { article: NewsArticle; hol
             sentiment: article.sentiment,
           })
         }
-        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-border)] px-2.5 py-1.5 text-xs font-medium text-[color:var(--color-brand)] transition-colors hover:bg-[color:var(--color-surface-2)]"
+        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-border)] px-2.5 py-1.5 text-xs font-medium text-[color:var(--color-brand-text)] transition-colors hover:bg-[color:var(--color-surface-2)]"
       >
         <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
           <path
@@ -105,7 +105,7 @@ function AffectedHoldings({ symbols }: { symbols: string[] }) {
         <Link
           key={sym}
           href={`/holdings/${sym}`}
-          className="tnum rounded-md border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[color:var(--color-brand)] hover:border-[color:var(--color-brand)]"
+          className="tnum rounded-md border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[color:var(--color-brand-text)] hover:border-[color:var(--color-brand)]"
         >
           {sym}
         </Link>

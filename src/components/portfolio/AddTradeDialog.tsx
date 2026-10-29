@@ -183,7 +183,7 @@ export function AddTradeDialog({
               <p className="mt-1 text-[11px] text-[color:var(--color-faint)]">
                 You held <span className="tnum font-medium text-[color:var(--color-muted)]">{held}</span> {sym} on {date}.
                 {held > 0 && (
-                  <button onClick={() => setShares(String(held))} className="ml-1 text-[color:var(--color-brand)] hover:underline">
+                  <button onClick={() => setShares(String(held))} className="ml-1 text-[color:var(--color-brand-text)] hover:underline">
                     Sell all
                   </button>
                 )}

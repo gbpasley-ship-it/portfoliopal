@@ -34,7 +34,7 @@ export function WorthALook({ insights }: { insights: Insight[] }) {
           )}
         </h2>
         {insights.length > SHOW && (
-          <button onClick={() => setAll((v) => !v)} className="text-xs font-medium text-[color:var(--color-brand)] hover:underline">
+          <button onClick={() => setAll((v) => !v)} className="text-xs font-medium text-[color:var(--color-brand-text)] hover:underline">
             {all ? "Show fewer" : "See all"}
           </button>
         )}

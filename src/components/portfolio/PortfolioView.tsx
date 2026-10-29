@@ -420,7 +420,7 @@ export function PortfolioView() {
                 Perch now tracks trades. Your {trades.length} holding{trades.length === 1 ? "" : "s"} became opening buy
                 trades — your positions are unchanged. Record sells to track realized gains.
               </span>
-              <button onClick={() => setTradesOpen(true)} className="font-semibold text-[color:var(--color-brand)] hover:underline">
+              <button onClick={() => setTradesOpen(true)} className="font-semibold text-[color:var(--color-brand-text)] hover:underline">
                 View trades
               </button>
               <button onClick={() => setMigrationNoticeDismissed(true)} className="text-[color:var(--color-faint)] hover:text-[color:var(--color-text)]">
@@ -435,7 +435,7 @@ export function PortfolioView() {
                 Your holdings live only in this browser.{" "}
                 {backupMeta.lastBackupAt ? "They've changed since your last backup." : "Download a backup so clearing browser data can't wipe them."}
               </span>
-              <button onClick={() => setBackupOpen(true)} className="font-semibold text-[color:var(--color-brand)] hover:underline">
+              <button onClick={() => setBackupOpen(true)} className="font-semibold text-[color:var(--color-brand-text)] hover:underline">
                 Back up now
               </button>
               <button onClick={snoozeBackup} className="text-[color:var(--color-faint)] hover:text-[color:var(--color-text)]">

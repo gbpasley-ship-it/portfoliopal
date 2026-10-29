@@ -189,7 +189,7 @@ export function OptionsCard({
                             inputMode="decimal"
                             className="w-20 rounded border border-[color:var(--color-border)] bg-[color:var(--color-bg)] px-1.5 py-0.5 text-right text-xs"
                           />
-                          <button onClick={() => saveMark(p.key)} className="text-xs font-semibold text-[color:var(--color-brand)]">
+                          <button onClick={() => saveMark(p.key)} className="text-xs font-semibold text-[color:var(--color-brand-text)]">
                             Set
                           </button>
                         </span>

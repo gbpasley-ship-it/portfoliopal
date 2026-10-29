@@ -43,7 +43,7 @@ export function EmptyState({
           Load a sample portfolio
         </button>
       </div>
-      <button onClick={onRestore} className="mt-3 text-xs font-medium text-[color:var(--color-brand)] hover:underline">
+      <button onClick={onRestore} className="mt-3 text-xs font-medium text-[color:var(--color-brand-text)] hover:underline">
         Moving from another browser or device? Restore a backup
       </button>
       <p className="mt-5 text-[11px] leading-relaxed text-[color:var(--color-faint)]">

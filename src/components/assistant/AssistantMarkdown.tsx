@@ -25,7 +25,7 @@ const components: Components = {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-[color:var(--color-brand)] underline underline-offset-2"
+      className="text-[color:var(--color-brand-text)] underline underline-offset-2"
     >
       {children}
     </a>

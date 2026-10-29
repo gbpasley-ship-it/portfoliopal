@@ -140,7 +140,7 @@ export function LearnView() {
         </div>
         <p className="mb-3 text-xs text-[color:var(--color-muted)]">
           Recent market headlines — tap{" "}
-          <span className="font-medium text-[color:var(--color-brand)]">Explain in plain English</span>{" "}
+          <span className="font-medium text-[color:var(--color-brand-text)]">Explain in plain English</span>{" "}
           on any of them to have the assistant break it down.
         </p>
         <NewsList articles={market.data?.articles} loading={market.loading} />

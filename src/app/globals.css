@@ -26,10 +26,18 @@
 
   --color-brand: #f5b942;
   --color-brand-ink: #1a1205;
+  /* the accent when it's TEXT (links, "Top weight") — darker in light mode to stay readable */
+  --color-brand-text: #f5b942;
 
   --color-info: #7fb8ff;
   --color-warn: #f5b942;
   --color-warn-soft: rgba(245, 185, 66, 0.14);
+
+  /* "Where your risk sits": the largest holding uses the accent, then these */
+  --color-risk-2: #7aa7d9;
+  --color-risk-3: #5b7fa8;
+  --color-risk-4: #47648a;
+  --color-risk-rest: #2e3c4f;
 
   --font-sans: var(--font-plex-sans), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
@@ -37,6 +45,43 @@
 
 :root {
   color-scheme: dark;
+}
+
+/*
+ * Light mode ("Mist": pale blue-grey, from the design canvas). Set by the
+ * header's theme toggle (data-theme on <html>, saved in perch.theme.v1).
+ * Text colors are darkened so every one passes 4.5:1 on these grounds.
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #e8edf3;
+  --color-header: #f7f9fc;
+  --color-surface: #f7f9fc;
+  --color-surface-2: #eef2f7;
+  --color-elevated: #e1e8f0;
+  --color-border: #cfd8e3;
+  --color-border-soft: #dfe6ee;
+  --color-text: #0f1722;
+  --color-muted: #475569;
+  --color-faint: #5b6778;
+
+  --color-up: #0b7a49;
+  --color-up-soft: rgba(11, 122, 73, 0.12);
+  --color-down: #b4380a;
+  --color-down-soft: rgba(180, 56, 10, 0.12);
+
+  --color-brand: #f5b942;
+  --color-brand-ink: #1a1205;
+  --color-brand-text: #8a5200;
+
+  --color-info: #1d5fa8;
+  --color-warn: #8a5200;
+  --color-warn-soft: rgba(245, 185, 66, 0.22);
+
+  --color-risk-2: #4f84bf;
+  --color-risk-3: #7aa2cf;
+  --color-risk-4: #a6c1e0;
+  --color-risk-rest: #d6dee8;
 }
 
 body {

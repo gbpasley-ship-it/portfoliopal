@@ -5,8 +5,8 @@ import { formatCurrency } from "@/lib/format";
 
 const NAMED = 4;
 /** Accent for the largest, then steps of blue — distinct in lightness, not just hue. */
-const SHADES = ["var(--color-brand)", "#7aa7d9", "#5b7fa8", "#47648a"];
-const OTHERS = "#2e3c4f";
+const SHADES = ["var(--color-brand)", "var(--color-risk-2)", "var(--color-risk-3)", "var(--color-risk-4)"];
+const OTHERS = "var(--color-risk-rest)";
 
 /**
  * "Where your risk sits": one stacked bar of position weights, plus the plain

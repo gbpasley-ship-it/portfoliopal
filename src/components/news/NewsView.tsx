@@ -27,7 +27,7 @@ export function NewsView() {
           <h1 className="text-xl font-semibold text-[color:var(--color-text)]">News</h1>
           <p className="mt-1 text-sm text-[color:var(--color-muted)]">
             Plain-English news about your companies and the market as a whole. Tap{" "}
-            <span className="font-medium text-[color:var(--color-brand)]">Explain in plain English</span>{" "}
+            <span className="font-medium text-[color:var(--color-brand-text)]">Explain in plain English</span>{" "}
             on any story to have the assistant break it down.
           </p>
         </div>

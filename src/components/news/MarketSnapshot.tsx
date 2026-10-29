@@ -64,7 +64,7 @@ export function MarketSnapshot() {
                       {affected.map((sym) => (
                         <span
                           key={sym}
-                          className="tnum rounded border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-1 font-semibold text-[color:var(--color-brand)]"
+                          className="tnum rounded border border-[color:var(--color-brand)]/40 bg-[color:var(--color-up-soft)] px-1 font-semibold text-[color:var(--color-brand-text)]"
                         >
                           {sym}
                         </span>

@@ -39,7 +39,7 @@ export function KpiStrip({
       <Kpi label="Unrealized">{hasQuotes ? <Delta value={summary.unrealizedPL} /> : "—"}</Kpi>
       <Kpi label="Top weight">
         {largest ? (
-          <Link href={`/holdings/${largest.symbol}`} className="text-[color:var(--color-brand)] hover:underline">
+          <Link href={`/holdings/${largest.symbol}`} className="text-[color:var(--color-brand-text)] hover:underline">
             {largest.symbol} {fmtPct(largest.weight, 0)}
           </Link>
         ) : (

@@ -210,7 +210,7 @@ export function TradesDialog({
                         </div>
                         {error && <p className="text-[11px] text-[color:var(--color-down)]">{error}</p>}
                         <div className="flex gap-3 text-xs">
-                          <button onClick={() => save(t)} className="font-semibold text-[color:var(--color-brand)]">
+                          <button onClick={() => save(t)} className="font-semibold text-[color:var(--color-brand-text)]">
                             Save
                           </button>
                           <button onClick={() => (setEditing(null), setDraft(null))} className="text-[color:var(--color-muted)]">

@@ -205,7 +205,7 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
                 You don&apos;t hold {sym} yet.{" "}
                 <button
                   onClick={() => openTrade("buy")}
-                  className="font-semibold text-[color:var(--color-brand)] hover:underline"
+                  className="font-semibold text-[color:var(--color-brand-text)] hover:underline"
                 >
                   Add it to your portfolio
                 </button>

@@ -111,7 +111,7 @@ export function PayoffDialog({ position, underlyingPrice, onClose }: { position:
           {Number.isFinite(underlyingPrice) && (
             <line x1={geom.x(underlyingPrice)} x2={geom.x(underlyingPrice)} y1="0" y2={H} stroke="var(--color-warn)" vectorEffect="non-scaling-stroke" />
           )}
-          <path d={geom.line} fill="none" stroke="var(--color-brand)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          <path d={geom.line} fill="none" stroke="var(--color-brand-text)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
           {shown && (
             <circle cx={geom.x(shown.s)} cy={geom.y(shown.pl)} r="4" fill="var(--color-text)" vectorEffect="non-scaling-stroke" />
           )}
