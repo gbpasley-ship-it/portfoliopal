@@ -106,6 +106,8 @@ export interface PortfolioSummary {
   dayChange: number;
   dayChangePct: number;
   positionsCount: number;
+  /** holdings with no price, left out of the totals above */
+  unpriced: string[];
 }
 
 export interface SeriesPoint {

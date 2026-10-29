@@ -57,13 +57,22 @@ export class FinnhubProvider implements MarketDataProvider {
   async getQuotes(symbols: string[]): Promise<Record<string, Quote>> {
     const uniq = [...new Set(symbols.map((s) => s.trim().toUpperCase()).filter(Boolean))];
     const out: Record<string, Quote> = {};
+    // One symbol the free tier won't serve (e.g. a mutual fund → HTTP 403) must
+    // not sink the rest; only fail the batch when nothing came back (a 429,
+    // say), so the cache layer can serve stale prices.
+    let firstError: unknown = null;
     await Promise.all(
       uniq.map(async (sym) => {
-        const raw = await this.get("/quote", { symbol: sym });
-        const q = mapQuote(raw, sym);
-        if (q) out[sym] = q;
+        try {
+          const raw = await this.get("/quote", { symbol: sym });
+          const q = mapQuote(raw, sym);
+          if (q) out[sym] = q;
+        } catch (e) {
+          firstError ??= e;
+        }
       }),
     );
+    if (firstError && Object.keys(out).length === 0) throw firstError;
     return out;
   }
 

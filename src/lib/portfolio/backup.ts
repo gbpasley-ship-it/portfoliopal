@@ -14,6 +14,7 @@
  */
 import { holdingsToTrades } from "./ledger";
 import type { Holding, OptionTrade, Trade } from "./types";
+import { normalizeSymbol } from "../market/instruments";
 
 export const BACKUP_APP = "perch";
 export const BACKUP_VERSION = 2;
@@ -76,7 +77,7 @@ export function isValidTrade(value: unknown): value is Trade {
   return false;
 }
 
-/** Copy of a valid trade with only known fields (drops anything unexpected). */
+/** Copy of a valid trade with only known fields (drops anything unexpected); tickers normalized ("BRK-B" → "BRK.B"). */
 export function cleanTrade(t: Trade): Trade {
   const note = typeof t.note === "string" && t.note ? { note: t.note } : {};
   const fees = t.fees ? { fees: t.fees } : {};
@@ -84,7 +85,7 @@ export function cleanTrade(t: Trade): Trade {
     const o: OptionTrade = {
       id: t.id,
       kind: "option",
-      underlying: t.underlying.trim().toUpperCase(),
+      underlying: normalizeSymbol(t.underlying),
       optionType: t.optionType,
       strike: t.strike,
       expiry: t.expiry,
@@ -101,7 +102,7 @@ export function cleanTrade(t: Trade): Trade {
   return {
     id: t.id,
     kind: "stock",
-    symbol: t.symbol.trim().toUpperCase(),
+    symbol: normalizeSymbol(t.symbol),
     side: t.side,
     shares: t.shares,
     price: t.price,

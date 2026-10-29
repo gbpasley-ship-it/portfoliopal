@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { QuotesResponse, SearchResponse } from "@/lib/api-types";
 import type { StockTrade, Trade } from "@/lib/portfolio/types";
 import { sharesHeldOn } from "@/lib/portfolio/ledger";
+import { normalizeSymbol } from "@/lib/market/instruments";
 
 /** Today's date in the user's local time zone ("YYYY-MM-DD"). */
 const today = () => {
@@ -72,7 +73,7 @@ export function AddTradeDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  const sym = (symbol || query).trim().toUpperCase().split(" ")[0];
+  const sym = normalizeSymbol((symbol || query).trim().split(" ")[0]);
   const held = useMemo(() => (sym ? sharesHeldOn(trades, sym, date) : 0), [trades, sym, date]);
 
   if (!open) return null;

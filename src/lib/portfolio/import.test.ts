@@ -154,10 +154,12 @@ describe("parseHoldingsCsv — broker exports", () => {
     const res = parseHoldingsCsv(csv, TODAY);
     expect(res.error).toBeUndefined();
     expect(res.rows).toEqual([
+      // The core money-market position has only a dollar value: shares = dollars at $1.00.
+      { symbol: "SPAXX", shares: 1204.33, entryPrice: 1, entryDate: TODAY, dateInferred: true, note: "Cash & money market — valued at $1.00 a share" },
       { symbol: "AAPL", shares: 25, entryPrice: 189.2, entryDate: TODAY, dateInferred: true, note: undefined },
       { symbol: "BRK.B", shares: 4.5, entryPrice: 400, entryDate: TODAY, dateInferred: true, note: undefined },
     ]);
-    expect(res.skipped.map((s) => s.label)).toEqual(["SPAXX**", "Pending Activity"]);
+    expect(res.skipped.map((s) => s.label)).toEqual(["Pending Activity"]);
   });
 
   it("Schwab positions export (preamble, total cost basis only, cash + totals rows)", () => {
@@ -174,10 +176,11 @@ describe("parseHoldingsCsv — broker exports", () => {
     expect(res.rows.map((r) => [r.symbol, r.shares, r.entryPrice])).toEqual([
       ["NVDA", 60, 118.4],
       ["VOO", 10.5, 480],
+      ["CASH", 312, 1], // "Cash & Cash Investments" → $312 of cash
     ]);
     // Derived from total cost — the user is told.
     expect(res.rows[0].note).toMatch(/total cost/);
-    expect(res.skipped.map((s) => s.reason)).toEqual(["Cash / money market — not tracked", "Totals row"]);
+    expect(res.skipped.map((s) => s.reason)).toEqual(["Totals row"]);
   });
 
   it("never uses the current 'Price' as cost when a row's cost basis is blank", () => {
@@ -199,10 +202,30 @@ describe("parseHoldingsCsv — broker exports", () => {
       "12345678,Vanguard Federal Money Market Fund,VMFXX,500,1.00,500.00",
     ].join("\n");
     const res = parseHoldingsCsv(csv, TODAY);
-    expect(res.rows).toHaveLength(1);
-    expect(res.rows[0].symbol).toBe("VTI");
-    expect(res.rows[0].entryPrice).toBeNaN();
-    expect(res.skipped[0].reason).toMatch(/money market/);
+    expect(res.rows.map((r) => [r.symbol, r.shares, r.entryPrice])).toEqual([
+      ["VTI", 20, NaN],
+      ["VMFXX", 500, 1],
+    ]);
+    expect(res.skipped).toEqual([]);
+  });
+
+  it("imports mutual funds and non-US listings with a note, skips crypto with a clear reason", () => {
+    const csv = [
+      "Symbol,Shares,Cost Per Share",
+      "FXAIX,10,150",
+      "SHOP.TO,5,90",
+      "BTC-USD,0.5,40000",
+      "BTC,20,30",
+      "BRK-B,2,400",
+    ].join("\n");
+    const res = parseHoldingsCsv(csv, TODAY);
+    expect(res.rows.map((r) => [r.symbol, r.note])).toEqual([
+      ["FXAIX", "Mutual fund — priced once a day (NAV)"],
+      ["SHOP.TO", "Non-US listing — Perch can't price this market yet"],
+      ["BTC", expect.stringMatching(/Grayscale Bitcoin Mini Trust/)],
+      ["BRK.B", undefined],
+    ]);
+    expect(res.skipped).toEqual([{ label: "BTC-USD", reason: "Crypto — Perch can't price crypto yet" }]);
   });
 
   it("keeps multiple lots of the same symbol as separate rows", () => {

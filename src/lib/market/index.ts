@@ -8,6 +8,7 @@ import { isAlpacaRange } from "./alpaca/map";
 import { CandleRouter } from "./candle-router";
 import { CompositeProvider } from "./composite";
 import { CachedProvider } from "./cache";
+import { InstrumentAwareProvider } from "./instrument-provider";
 
 /**
  * Provider factory — the ONLY place vendors are chosen. Live data uses a hybrid
@@ -31,7 +32,7 @@ export function getProvider(): MarketDataProvider {
   const alpacaSecret = process.env.ALPACA_API_SECRET_KEY?.trim();
 
   if (!finnhubKey && !twelveKey) {
-    cached = new MockProvider();
+    cached = new InstrumentAwareProvider(new MockProvider());
     return cached;
   }
 
@@ -44,9 +45,13 @@ export function getProvider(): MarketDataProvider {
     alpacaId && alpacaSecret
       ? new CandleRouter(new AlpacaProvider(alpacaId, alpacaSecret), minuteCandles, isAlpacaRange)
       : minuteCandles;
-  const live = primary === candleSource ? primary : new CompositeProvider(primary, candleSource);
+  // Mutual funds: Finnhub's free tier won't quote them; Twelve Data has their daily NAV.
+  const fundQuotes = finnhub && twelve ? twelve : undefined;
+  const live =
+    primary === candleSource && !fundQuotes ? primary : new CompositeProvider(primary, candleSource, fundQuotes);
 
-  cached = new CachedProvider(live);
+  // Cash at $1.00; crypto & non-US listings never reach a vendor (instruments.ts).
+  cached = new CachedProvider(new InstrumentAwareProvider(live));
   return cached;
 }
 

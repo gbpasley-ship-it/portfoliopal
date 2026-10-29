@@ -95,10 +95,39 @@ describe("summarize", () => {
     expect(summary.unrealizedPL).toBe(400);
     expect(summary.dayChange).toBeCloseTo(10 * 5 + 5 * -4, 10); // 30
     expect(summary.positionsCount).toBe(2);
+    expect(summary.unpriced).toEqual([]);
+  });
+
+  it("totals and weights cover priced holdings; an unpriced one is listed, not a NaN total", () => {
+    const holdings: Holding[] = [
+      { id: "1", symbol: "AAPL", shares: 10, entryPrice: 100, entryDate: "2025-01-01" },
+      { id: "2", symbol: "MSFT", shares: 10, entryPrice: 100, entryDate: "2025-01-01" },
+      { id: "3", symbol: "SHOP.TO", shares: 5, entryPrice: 90, entryDate: "2025-01-01" },
+    ];
+    const positions = aggregatePositions(holdings, { AAPL: quote("AAPL", 150, 150), MSFT: quote("MSFT", 50, 50) });
+    expect(positions.map((p) => [p.symbol, p.weight])).toEqual([
+      ["AAPL", 0.75],
+      ["MSFT", 0.25],
+      ["SHOP.TO", NaN],
+    ]);
+    const s = summarize(positions);
+    expect(s.marketValue).toBe(2000);
+    expect(s.costBasis).toBe(2000); // SHOP.TO's cost isn't counted against priced value
+    expect(s.unpriced).toEqual(["SHOP.TO"]);
+  });
+
+  it("is unknown (NaN), not $0, when nothing has a price yet", () => {
+    const s = summarize(aggregatePositions([{ id: "1", symbol: "AAPL", shares: 1, entryPrice: 1, entryDate: "2025-01-01" }], {}));
+    expect(s.marketValue).toBeNaN();
   });
 });
 
 describe("portfolioSeries", () => {
+  it("adds a flat amount (cash, intraday mutual funds) at every point", () => {
+    const series = portfolioSeries({ AAPL: 2 }, { AAPL: [candle(1, 100), candle(2, 110)] }, 500);
+    expect(series.map((p) => p.value)).toEqual([700, 720]);
+  });
+
   it("sums shares * close across symbols at each step", () => {
     const shares = { AAPL: 2, MSFT: 1 };
     const candles = {

@@ -5,11 +5,36 @@ import type { Position } from "@/lib/portfolio/types";
 import { formatCurrency, formatShares, formatSignedPercent } from "@/lib/format";
 import { fmtPct } from "@/components/analysis/metrics";
 import { Delta } from "@/components/ui/Delta";
+import { KIND_NOTE, instrumentKind } from "@/lib/market/instruments";
 
 /** A holding's next earnings date, when it's within the calendar window. */
 export interface NextEarnings {
   date: string;
   daysAway: number;
+}
+
+/**
+ * The line under a ticker: its name — or, when Perch has no price for it, why
+ * (crypto and non-US listings have no source yet; anything else wasn't found).
+ * Mutual funds say they price once a day.
+ */
+function HoldingSubtitle({ position: p }: { position: Position }) {
+  const kind = instrumentKind(p.symbol);
+  if (!Number.isFinite(p.price)) {
+    const why = kind === "crypto" || kind === "foreign" ? KIND_NOTE[kind] : "No price found for this ticker";
+    return (
+      <div className="text-xs leading-snug text-[color:var(--color-warn)]" title={why ?? undefined}>
+        {why}
+      </div>
+    );
+  }
+  const name = p.name ?? `${formatShares(p.shares)} shares`;
+  return (
+    <div className="truncate text-xs text-[color:var(--color-muted)]" title={kind === "fund" ? KIND_NOTE.fund ?? undefined : undefined}>
+      {name}
+      {kind === "fund" ? " · daily price" : ""}
+    </div>
+  );
 }
 
 const shortDate = (ymd: string) =>
@@ -69,7 +94,7 @@ export function HoldingsTable({
                     </button>
                   )}
                 </div>
-                <div className="truncate text-xs text-[color:var(--color-muted)]">{p.name ?? `${formatShares(p.shares)} shares`}</div>
+                <HoldingSubtitle position={p} />
               </div>
 
               {/* Last */}

@@ -37,6 +37,7 @@ function summaryFrom(positions: Position[]): PortfolioSummary {
     dayChange,
     dayChangePct: 0.001,
     positionsCount: positions.length,
+    unpriced: [],
   };
 }
 
@@ -99,5 +100,12 @@ describe("RuleBasedInsightEngine", () => {
     );
     expect(out.length).toBeGreaterThan(1);
     expect(out[0].level).toBe("risk");
+  });
+});
+
+describe("cash holdings", () => {
+  it("never flags a large cash position as concentration risk", () => {
+    const out = engine.generate(ctx([position({ symbol: "SPAXX", weight: 0.6 })]));
+    expect(out.some((i) => i.symbol === "SPAXX")).toBe(false);
   });
 });

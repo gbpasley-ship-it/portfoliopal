@@ -7,6 +7,7 @@
  * confirms. Missing numbers stay NaN ("needs input"), never a guessed 0.
  */
 import type { Holding } from "./types";
+import { CASH_PRICE, KIND_NOTE, ambiguityNote, instrumentKind, normalizeSymbol } from "../market/instruments";
 
 export type ImportSource = "csv" | "screenshot";
 
@@ -155,35 +156,64 @@ export function parseDate(raw: string | undefined | null): string | null {
 
 const TICKER_RE = /^[A-Z][A-Z0-9]{0,5}(\.[A-Z]{1,2})?$/;
 
-/** Cleans a raw symbol cell. "brk/b" → "BRK.B", "SPAXX**" → "SPAXX". */
+/** Cleans a raw symbol cell. "brk/b" → "BRK.B", "SPAXX**" → "SPAXX" (see normalizeSymbol). */
 export function cleanSymbol(raw: string): string {
-  return raw
-    .trim()
-    .toUpperCase()
-    .replace(/\*+$/, "")
-    .replace(/[/-]([A-Z]{1,2})$/, ".$1")
-    .trim();
+  return normalizeSymbol(raw);
 }
 
 export function isValidTicker(symbol: string): boolean {
   return TICKER_RE.test(symbol);
 }
 
-/** Why a symbol can't be imported, or null if it's a usable stock/ETF ticker. */
-function rejectReason(rawSymbol: string, description: string): string | null {
+/** A cash / money-market line: a sweep fund ticker, a broker's "Cash" row, or "SPAXX**". */
+function isCashRow(rawSymbol: string, description: string): boolean {
+  const raw = rawSymbol.trim();
+  return (
+    /\*\*$/.test(raw) ||
+    /money market|cash & cash|^cash$/i.test(description) ||
+    /^cash\b/i.test(raw) ||
+    instrumentKind(cleanSymbol(raw)) === "cash"
+  );
+}
+
+/** Why a symbol can't be imported, or null if Perch can hold it. */
+function rejectReason(rawSymbol: string): string | null {
   const raw = rawSymbol.trim();
   const upper = raw.toUpperCase();
   if (/total/i.test(raw)) return "Totals row";
   if (/^pending/i.test(raw)) return "Pending activity";
-  if (/\*\*$/.test(raw) || /money market|cash & cash|^cash$/i.test(description) || /^cash\b/i.test(raw)) {
-    return "Cash / money market — not tracked";
-  }
   if (/^-/.test(raw) || /\s\d{1,2}\/\d{1,2}\/\d{2,4}\s/.test(` ${raw} `) || /\d{6}[CP]\d/.test(upper)) {
     return "Option contract — add options manually (not supported yet)";
   }
   if (/^\d/.test(upper)) return "Looks like a bond/CUSIP, not a stock ticker";
+  if (instrumentKind(cleanSymbol(raw)) === "crypto") return "Crypto — Perch can't price crypto yet";
   if (!isValidTicker(cleanSymbol(raw))) return "Not a recognizable stock/ETF ticker";
   return null;
+}
+
+/**
+ * Cash and money-market lines become holdings worth $1.00 a share, so they
+ * count toward your total. Brokers often give only a dollar value for them
+ * (Fidelity's "SPAXX**", Schwab's "Cash & Cash Investments") — then shares =
+ * dollars. A named sweep fund keeps its ticker; anything else is "CASH".
+ */
+function cashRow(p: RawPosition, today: string): ImportRow {
+  const ticker = cleanSymbol(p.symbol);
+  const symbol = isValidTicker(ticker) && instrumentKind(ticker) === "cash" ? ticker : "CASH";
+  const shares =
+    Number.isFinite(p.shares) && p.shares > 0
+      ? p.shares
+      : p.marketValue !== undefined && Number.isFinite(p.marketValue) && p.marketValue > 0
+        ? round(p.marketValue, 2)
+        : NaN;
+  return {
+    symbol,
+    shares,
+    entryPrice: CASH_PRICE,
+    entryDate: today,
+    dateInferred: true,
+    note: KIND_NOTE.cash ?? undefined,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -206,7 +236,14 @@ interface RawPosition {
 
 function buildRow(p: RawPosition, today: string): { row?: ImportRow; skip?: SkippedRow } {
   const label = p.symbol.trim() || p.description?.trim() || "(blank)";
-  const reason = rejectReason(p.symbol, p.description ?? "");
+  if (/total/i.test(p.symbol) || /^pending/i.test(p.symbol.trim())) {
+    return { skip: { label, reason: rejectReason(p.symbol)! } };
+  }
+  if (isCashRow(p.symbol, p.description ?? "")) {
+    const row = cashRow(p, today);
+    return Number.isFinite(row.shares) ? { row } : { skip: { label, reason: "Cash balance with no amount" } };
+  }
+  const reason = rejectReason(p.symbol);
   if (reason) return { skip: { label, reason } };
 
   const symbol = cleanSymbol(p.symbol);
@@ -243,6 +280,11 @@ function buildRow(p: RawPosition, today: string): { row?: ImportRow; skip?: Skip
 
   if (Number.isFinite(entryPrice)) entryPrice = round(entryPrice, 4);
   if (p.extraNote) notes.push(p.extraNote);
+  // How (or whether) Perch can price it: mutual fund, non-US listing, look-alike ETF.
+  const kindNote = KIND_NOTE[instrumentKind(symbol)];
+  if (kindNote) notes.push(kindNote);
+  const lookAlike = ambiguityNote(symbol);
+  if (lookAlike) notes.push(lookAlike);
 
   const parsedDate = p.date ? parseDate(p.date) : null;
   return {

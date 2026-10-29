@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useJson } from "@/hooks/useJson";
 import { useCandles } from "@/hooks/useCandles";
+import { instrumentKind, isPriceable } from "@/lib/market/instruments";
 import type { ProfilesResponse, QuotesResponse } from "@/lib/api-types";
 import { aggregatePositions, sharesBySymbol, uniqueSymbols } from "@/lib/portfolio/math";
 import { BENCHMARK, analyzePortfolio, type PortfolioAnalytics } from "@/lib/portfolio/analytics";
@@ -31,7 +32,11 @@ export function usePortfolioAnalytics(
   /** false = don't fetch the year of history yet (lets the home chart load first) */
   { historyEnabled = true }: { historyEnabled?: boolean } = {},
 ): AnalyticsState {
-  const symbols = useMemo(() => uniqueSymbols(holdings).sort(), [holdings]);
+  // Cash has no price history (and no risk); crypto / non-US listings have no source yet.
+  const symbols = useMemo(
+    () => uniqueSymbols(holdings).filter((s) => isPriceable(s) && instrumentKind(s) !== "cash").sort(),
+    [holdings],
+  );
   const q = symbols.join(",");
   const quotes = useJson<QuotesResponse>(symbols.length ? `/api/quote?symbols=${q}` : null, { refreshMs: 60000 });
   const profiles = useJson<ProfilesResponse>(symbols.length ? `/api/profile?symbols=${q}` : null);

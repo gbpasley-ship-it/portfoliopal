@@ -5,6 +5,7 @@ import { usePortfolio } from "@/hooks/usePortfolio";
 import { useJson } from "@/hooks/useJson";
 import { useCandles } from "@/hooks/useCandles";
 import { chartStatusNote } from "@/lib/chart-cache";
+import { instrumentKind, isFlatOnChart, isPriceable } from "@/lib/market/instruments";
 import type { EarningsResponse, ProfilesResponse, QuotesResponse } from "@/lib/api-types";
 import type { CompanyProfile } from "@/lib/market/types";
 import type { RangeKey } from "@/lib/market/types";
@@ -107,7 +108,13 @@ export function PortfolioView() {
   // Fetch candles only AFTER quotes have loaded, so on a cold start quotes get
   // first claim on the rate-limit budget (prices matter more than the chart).
   // A chart saved in this browser shows meanwhile (labeled with its age).
-  const candlesState = useCandles(symbols, range, { enabled: quotesReady, refreshMs: 60000 });
+  // Only holdings that have bars on this timeframe: cash (and mutual funds
+  // intraday) are drawn flat; crypto / non-US listings have no source yet.
+  const candleSymbols = useMemo(
+    () => symbols.filter((s) => isPriceable(s) && !isFlatOnChart(s, range)),
+    [symbols, range],
+  );
+  const candlesState = useCandles(candleSymbols, range, { enabled: quotesReady, refreshMs: 60000 });
   const profilesState = useJson<ProfilesResponse>(
     quoteQuery ? `/api/profile?symbols=${quoteQuery}` : null,
   );
@@ -144,14 +151,24 @@ export function PortfolioView() {
     return out;
   }, [positions, summary.marketValue]);
   // The chart covers holdings with a known price; an unknown ticker (no quote)
-  // can't be valued, so it mustn't block the chart forever.
-  const chartShares = useMemo(() => {
+  // can't be valued, so it mustn't block the chart forever. Cash (and mutual
+  // funds intraday) add a flat amount instead of needing bars.
+  const { chartShares, flatValue, flatFunds } = useMemo(() => {
     const all = sharesBySymbol(holdings);
-    return Object.fromEntries(
-      Object.entries(all).filter(([sym]) => Number.isFinite(quotes[sym]?.price)),
-    );
-  }, [holdings, quotes]);
-  const series = useMemo(() => portfolioSeries(chartShares, candles), [chartShares, candles]);
+    const shares: Record<string, number> = {};
+    let flat = 0;
+    const funds: string[] = [];
+    for (const [sym, n] of Object.entries(all)) {
+      const price = quotes[sym]?.price;
+      if (!Number.isFinite(price)) continue;
+      if (isFlatOnChart(sym, range)) {
+        flat += n * price;
+        if (instrumentKind(sym) === "fund") funds.push(sym);
+      } else shares[sym] = n;
+    }
+    return { chartShares: shares, flatValue: flat, flatFunds: funds };
+  }, [holdings, quotes, range]);
+  const series = useMemo(() => portfolioSeries(chartShares, candles, flatValue), [chartShares, candles, flatValue]);
   const candlesForRange = candlesState.data?.range === range;
   const chartMissing = useMemo(
     () => (candlesForRange ? missingCandleSymbols(chartShares, candles) : []),
@@ -351,6 +368,11 @@ export function PortfolioView() {
         {options.positions.length > 0 && (
           <p className="mt-1.5 text-[11px] text-[color:var(--color-faint)]">Stocks &amp; ETFs only — options are valued separately below.</p>
         )}
+        {hasQuotes && summary.unpriced.length > 0 && (
+          <p className="mt-1.5 text-[11px] text-[color:var(--color-warn)]">
+            Totals leave out {summary.unpriced.join(", ")} — no price available (see the holdings table).
+          </p>
+        )}
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_340px]">
@@ -380,6 +402,11 @@ export function PortfolioView() {
             </div>
             {chartNote && series.length >= 2 && (
               <p className="mt-1 text-[11px] text-[color:var(--color-muted)]">{chartNote}</p>
+            )}
+            {flatFunds.length > 0 && series.length >= 2 && (
+              <p className="mt-1 text-[11px] text-[color:var(--color-muted)]">
+                Mutual funds ({flatFunds.join(", ")}) price once a day, so on this timeframe they&apos;re shown at their latest price.
+              </p>
             )}
           </section>
 

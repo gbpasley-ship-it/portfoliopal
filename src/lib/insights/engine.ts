@@ -1,3 +1,4 @@
+import { instrumentKind } from "../market/instruments";
 import { formatPercent, formatSignedPercent } from "../format";
 import type { NewsArticle } from "../market/types";
 import type { Insight, InsightContext, InsightEngine, InsightLevel } from "./types";
@@ -48,6 +49,8 @@ export class RuleBasedInsightEngine implements InsightEngine {
     }
 
     for (const p of positions) {
+      // Cash at $1.00 has no price risk, news or earnings — nothing to flag.
+      if (instrumentKind(p.symbol) === "cash") continue;
       const profile = profiles[p.symbol] ?? null;
       const news = newsBySymbol?.[p.symbol];
       const sentiment = sentimentScore(news);

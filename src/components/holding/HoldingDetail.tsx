@@ -101,6 +101,7 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
           dayChange: position.dayChange,
           dayChangePct: position.dayChangePct,
           positionsCount: 1,
+          unpriced: [],
         },
         profiles: { [sym]: profile },
         newsBySymbol: news ? { [sym]: news } : undefined,

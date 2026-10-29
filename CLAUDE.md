@@ -141,7 +141,19 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
 - **Why the earlier attempt failed:** Twelve-Data-only burned its 800/day cap on
   frequent quote polling. Never route frequent/polled data through a tight daily cap.
 - A missing quote is UNKNOWN (`NaN` → "—" in the UI), never $0/-100% (see
-  `aggregatePositions`).
+  `aggregatePositions`). Totals and weights cover PRICED holdings only;
+  `summarize().unpriced` lists the rest and the UI says what's left out.
+- **Instrument kinds** (`lib/market/instruments.ts`, pure, tested): tickers are
+  normalized (`normalizeSymbol`: "BRK-B" → "BRK.B", "SPAXX**" → "SPAXX") on import,
+  manual entry and load. **Cash/money market** (SPAXX, VMFXX, "CASH") is $1.00 a share
+  (`InstrumentAwareProvider`, no vendor call) and imported from broker CSVs (shares =
+  dollars when only a value is given). **Mutual funds** (5 letters ending in X):
+  Finnhub's free tier won't quote them, so `CompositeProvider` falls back to Twelve
+  Data for the daily NAV (cached 30 min); `CandleRouter` fills daily bars Alpaca lacks
+  from Twelve Data; intraday they're drawn flat (`isFlatOnChart` +
+  `portfolioSeries(..., flatValue)`) with a note. **Crypto / non-US listings** are never
+  sent to a vendor; import skips crypto with a reason, and the holdings table says why
+  a holding has no price. Cash is excluded from analytics and insights.
 - Live/demo state is runtime via `/api/status`; UI reads `useStatus()` (client)
   and `getProvider()` (server, footer). `newsLive` is true once Finnhub is set.
 

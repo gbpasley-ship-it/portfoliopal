@@ -5,6 +5,7 @@ import type { OptionTrade } from "@/lib/portfolio/types";
 import { MULTIPLIER, contractLabel, type OptionPosition } from "@/lib/portfolio/options";
 import { formatCurrency } from "@/lib/format";
 import { newId } from "@/lib/portfolio/storage";
+import { normalizeSymbol } from "@/lib/market/instruments";
 
 type NewOptionTrade = Omit<OptionTrade, "id">;
 export type OptionDialogMode =
@@ -100,7 +101,7 @@ export function OptionTradeDialog({
     const fee = f ? { fees: f } : {};
 
     if (mode.kind === "open") {
-      const sym = underlying.trim().toUpperCase();
+      const sym = normalizeSymbol(underlying);
       const k = num(strike);
       const p = num(premium);
       if (!/^[A-Z][A-Z0-9.]{0,9}$/.test(sym)) return setError("Enter the underlying ticker, e.g. NVDA.");
