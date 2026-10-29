@@ -19,6 +19,7 @@ export function PerformanceChart({
   onScrub,
   baseline,
   emptyMessage = "Not enough data to chart yet.",
+  formatTime,
 }: {
   points: SeriesPoint[];
   positive: boolean;
@@ -27,6 +28,8 @@ export function PerformanceChart({
   /** value for the dashed reference line (e.g. yesterday's close); defaults to the first point */
   baseline?: number;
   emptyMessage?: string;
+  /** label for the hovered point's time, shown at the foot of the crosshair (e.g. "Tue, Oct 27, 10:30 AM ET") */
+  formatTime?: (t: number) => string;
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -86,61 +89,74 @@ export function PerformanceChart({
 
   const hx = hover !== null ? geom.x(hover) : null;
   const hy = hover !== null ? geom.y(points[hover].value) : null;
+  const timeLabel = hover !== null && formatTime ? formatTime(points[hover].t) : "";
+  // 0 at the left edge → 1 at the right; the label slides so it never overflows.
+  const ratio = hx !== null ? hx / W : 0;
 
   return (
-    <svg
-      ref={ref}
-      viewBox={`0 0 ${W} ${H}`}
-      width="100%"
-      height={height}
-      preserveAspectRatio="none"
-      className="touch-pan-y select-none"
-      onMouseMove={(e) => move(e.clientX)}
-      onMouseLeave={leave}
-      onTouchStart={(e) => e.touches[0] && move(e.touches[0].clientX)}
-      onTouchMove={(e) => e.touches[0] && move(e.touches[0].clientX)}
-      onTouchEnd={leave}
-    >
-      <defs>
-        <linearGradient id="perch-area" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
-          <stop offset="100%" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={geom.area} fill="url(#perch-area)" />
-      <line
-        x1="0"
-        y1={geom.baseY}
-        x2={W}
-        y2={geom.baseY}
-        stroke="var(--color-border)"
-        strokeWidth="1"
-        strokeDasharray="3 7"
-        vectorEffect="non-scaling-stroke"
-      />
-      <path
-        d={geom.line}
-        fill="none"
-        stroke={color}
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-      {hx !== null && hy !== null && (
-        <g>
-          <line
-            x1={hx}
-            y1="0"
-            x2={hx}
-            y2={H}
-            stroke="var(--color-faint)"
-            strokeWidth="1"
-            vectorEffect="non-scaling-stroke"
-          />
-          <circle cx={hx} cy={hy} r="5" fill={color} vectorEffect="non-scaling-stroke" />
-        </g>
+    <div className="relative">
+      <svg
+        ref={ref}
+        viewBox={`0 0 ${W} ${H}`}
+        width="100%"
+        height={height}
+        preserveAspectRatio="none"
+        className="touch-pan-y select-none"
+        onMouseMove={(e) => move(e.clientX)}
+        onMouseLeave={leave}
+        onTouchStart={(e) => e.touches[0] && move(e.touches[0].clientX)}
+        onTouchMove={(e) => e.touches[0] && move(e.touches[0].clientX)}
+        onTouchEnd={leave}
+      >
+        <defs>
+          <linearGradient id="perch-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+            <stop offset="100%" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={geom.area} fill="url(#perch-area)" />
+        <line
+          x1="0"
+          y1={geom.baseY}
+          x2={W}
+          y2={geom.baseY}
+          stroke="var(--color-border)"
+          strokeWidth="1"
+          strokeDasharray="3 7"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d={geom.line}
+          fill="none"
+          stroke={color}
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {hx !== null && hy !== null && (
+          <g>
+            <line
+              x1={hx}
+              y1="0"
+              x2={hx}
+              y2={H}
+              stroke="var(--color-faint)"
+              strokeWidth="1"
+              vectorEffect="non-scaling-stroke"
+            />
+            <circle cx={hx} cy={hy} r="5" fill={color} vectorEffect="non-scaling-stroke" />
+          </g>
+        )}
+      </svg>
+      {timeLabel && (
+        <span
+          className="tnum pointer-events-none absolute bottom-1 whitespace-nowrap rounded border border-[color:var(--color-border)] bg-[color:var(--color-elevated)] px-1.5 py-0.5 text-[11px] text-[color:var(--color-text)]"
+          style={{ left: `${ratio * 100}%`, transform: `translateX(-${ratio * 100}%)` }}
+        >
+          {timeLabel}
+        </span>
       )}
-    </svg>
+    </div>
   );
 }

@@ -11,7 +11,7 @@ import type { RangeKey } from "@/lib/market/types";
 import { RANGE_CHANGE_LABEL } from "@/lib/market/ranges";
 import { aggregatePositions } from "@/lib/portfolio/math";
 import { insightEngine } from "@/lib/insights/engine";
-import { formatCurrency, formatDate, formatShares } from "@/lib/format";
+import { formatChartTime, formatCurrency, formatDate, formatShares } from "@/lib/format";
 import type { SeriesPoint } from "@/lib/portfolio/types";
 import { PerformanceChart } from "@/components/PerformanceChart";
 import { TimeframeTabs } from "@/components/TimeframeTabs";
@@ -161,6 +161,7 @@ export function HoldingDetail({ symbol }: { symbol: string }) {
 
           <div className="mt-4">
             <PerformanceChart
+              formatTime={(t) => formatChartTime(t, range)}
               points={series}
               positive={chartUp}
               onScrub={setScrub}

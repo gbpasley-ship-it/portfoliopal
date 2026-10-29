@@ -139,18 +139,27 @@ describe("sliceForRange", () => {
     expect(sliceForRange(base, "1H")).toHaveLength(60);
   });
 
-  it("limits 1D to the latest trading session", () => {
+  it("limits 1D to the latest trading session (by New York date)", () => {
+    // True UTC instants: 15:50 ET = 19:50Z; 9:30 ET = 13:30Z (EDT).
     const base = [
-      bar("2026-10-05T15:50:00", 1),
-      bar("2026-10-05T15:55:00", 2),
-      bar("2026-10-06T09:30:00", 3),
-      bar("2026-10-06T09:35:00", 4),
+      bar("2026-10-05T19:50:00", 1),
+      bar("2026-10-05T19:55:00", 2),
+      bar("2026-10-06T13:30:00", 3),
+      bar("2026-10-06T13:35:00", 4),
     ];
     expect(sliceForRange(base, "1D").map((b) => b.c)).toEqual([3, 4]);
   });
 
   it("handles an empty series", () => {
     expect(sliceForRange([], "1D")).toEqual([]);
+  });
+
+  it("parses Twelve Data's exchange wall-clock datetimes to true UTC", () => {
+    const [k] = parseTimeSeriesResponse(
+      { meta: { symbol: "AAPL", exchange_timezone: "America/New_York" }, values: [{ datetime: "2026-10-27 09:30:00", close: "1" }], status: "ok" },
+      ["AAPL"],
+    ).AAPL;
+    expect(new Date(k.t).toISOString()).toBe("2026-10-27T13:30:00.000Z");
   });
 });
 

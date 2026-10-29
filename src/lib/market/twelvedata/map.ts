@@ -1,4 +1,5 @@
 import type { Candle, Quote, RangeKey, SymbolInfo } from "../types";
+import { parseWallClock, wallDate } from "../tz";
 
 /**
  * Pure mapping between Twelve Data JSON and our domain types. Kept separate from
@@ -20,13 +21,16 @@ function num(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Twelve Data datetimes are in the exchange timezone with no offset. We only
- * use these timestamps for ordering, not absolute display, so parsing them as
- * UTC keeps things deterministic and monotonic. */
-function parseDatetime(dt: string): number {
-  if (!dt) return 0;
-  const iso = dt.includes(" ") ? dt.replace(" ", "T") + "Z" : dt + "T00:00:00Z";
-  const ms = Date.parse(iso);
+/** US listings' exchange time zone — Twelve Data's default when `meta` doesn't say. */
+const DEFAULT_TZ = "America/New_York";
+
+/**
+ * Twelve Data datetimes are exchange wall-clock times with no offset
+ * ("2026-10-27 09:30:00" = 9:30 in New York). Convert to the true UTC
+ * instant, like every other provider, so charts can show the real time.
+ */
+function parseDatetime(dt: string, timeZone: string): number {
+  const ms = dt ? parseWallClock(dt, timeZone) : NaN;
   return Number.isFinite(ms) ? ms : 0;
 }
 
@@ -68,14 +72,14 @@ export function parseQuotesResponse(json: Json, symbols: string[]): Record<strin
   return out;
 }
 
-export function mapCandle(v: Json): Candle | null {
+export function mapCandle(v: Json, timeZone: string = DEFAULT_TZ): Candle | null {
   const c = num(v?.close);
   if (c === null) return null;
   const o = num(v.open);
   const h = num(v.high);
   const l = num(v.low);
   return {
-    t: parseDatetime(String(v.datetime)),
+    t: parseDatetime(String(v.datetime), timeZone),
     o: o ?? c,
     h: h ?? c,
     l: l ?? c,
@@ -86,8 +90,9 @@ export function mapCandle(v: Json): Candle | null {
 
 function mapTimeSeriesObject(obj: Json): Candle[] {
   if (!obj || obj.status === "error" || !Array.isArray(obj.values)) return [];
+  const tz = typeof obj.meta?.exchange_timezone === "string" ? obj.meta.exchange_timezone : DEFAULT_TZ;
   const candles = obj.values
-    .map(mapCandle)
+    .map((v: Json) => mapCandle(v, tz))
     .filter((c: Candle | null): c is Candle => c !== null);
   candles.sort((a: Candle, b: Candle) => a.t - b.t); // oldest -> newest for charting
   return candles;
@@ -170,15 +175,14 @@ export function rangeToInterval(range: RangeKey): { interval: BaseInterval; outp
 }
 
 /**
- * Cuts a timeframe out of its base series (oldest → newest). Timestamps are
- * exchange-local parsed as UTC (see parseDatetime), so the UTC calendar date
- * of a bar is its exchange trading date.
+ * Cuts a timeframe out of its base series (oldest → newest). "Session" means
+ * the bars whose New York calendar date matches the newest bar's.
  */
 export function sliceForRange(candles: Candle[], range: RangeKey): Candle[] {
   if (candles.length === 0) return candles;
   const { take } = RANGE_SPEC[range];
   if (take === "session") {
-    const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+    const day = (t: number) => wallDate(t, DEFAULT_TZ);
     const last = day(candles[candles.length - 1].t);
     return candles.filter((c) => day(c.t) === last);
   }

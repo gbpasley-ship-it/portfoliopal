@@ -19,7 +19,7 @@ import {
   windowReturn,
 } from "@/lib/portfolio/math";
 import { insightEngine } from "@/lib/insights/engine";
-import { formatCurrency } from "@/lib/format";
+import { formatChartTime, formatCurrency } from "@/lib/format";
 import { PerformanceChart } from "@/components/PerformanceChart";
 import { TimeframeTabs } from "@/components/TimeframeTabs";
 import { HoldingsTable, type NextEarnings } from "./HoldingsTable";
@@ -370,6 +370,7 @@ export function PortfolioView() {
             </div>
             <div className="mt-2">
               <PerformanceChart
+              formatTime={(t) => formatChartTime(t, range)}
                 points={series}
                 positive={chartUp}
                 onScrub={setScrub}

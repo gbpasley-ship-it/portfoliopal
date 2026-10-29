@@ -122,6 +122,9 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
   falls back to Twelve Data if Alpaca fails. The chart says "Chart delayed 15 min"
   on 4H/1D/1W (`delayMinutes` in `/api/candles`). Without Alpaca keys, Twelve Data
   serves every timeframe as before.
+- **Candle timestamps are true UTC instants** from every provider (Twelve Data's
+  exchange wall-clock datetimes are converted with `lib/market/tz.ts`). The chart's
+  crosshair label (`formatChartTime`) shows them in market time (ET).
 - **Never draw a partial portfolio chart.** `portfolioSeries` returns `[]` if any
   priced holding lacks candles; the UI shows "Loading chart data… N of M" and retries.
 - **Browser chart cache** (`lib/chart-cache.ts`, `useCandles`, `perch.chartCache.v1`):
