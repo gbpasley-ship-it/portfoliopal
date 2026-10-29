@@ -172,6 +172,12 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
   `prompt.ts` forbids buy/sell/hold calls and price predictions). It receives a
   compact holdings summary for context — the one place portfolio data leaves the
   browser; the widget footer says so.
+- **Live market snapshot:** when prices are live, `/api/assistant` adds real-time
+  quotes for the index ETFs (SPY, QQQ, DIA, IWM) and the 11 sector ETFs
+  (`lib/market/snapshot.ts`, server-built — any client-sent `market` is dropped).
+  The prompt then says it HAS live data and must quote it, while causes come only
+  from the provided headlines (never invented). No snapshot (demo / feed down) →
+  the old "no live data" rule.
 - The public endpoint is **rate-limited** (`rate-limit.ts`, best-effort in-memory).
 - **Screenshot import** (`POST /api/import/screenshot`) reuses the same seam:
   `extractHoldings()` sends the image(s) to **`claude-opus-5-5`** (override with

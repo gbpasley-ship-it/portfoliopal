@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getAssistant } from "@/lib/assistant";
 import { allowRequest } from "@/lib/assistant/rate-limit";
+import { getProvider } from "@/lib/market";
+import { getMarketSnapshot } from "@/lib/market/snapshot";
 import type { AssistantContext, ChatMessage } from "@/lib/assistant/types";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +58,15 @@ export async function POST(req: Request) {
       { error: "You're sending messages a little fast — give it a moment and try again." },
       { status: 429 },
     );
+  }
+
+  // Live index & sector quotes, built here (never taken from the browser).
+  // Demo prices are fake, so the assistant only gets real ones.
+  delete context.market;
+  const provider = getProvider();
+  if (provider.isLive) {
+    const market = await getMarketSnapshot(provider);
+    if (market) context.market = market;
   }
 
   try {

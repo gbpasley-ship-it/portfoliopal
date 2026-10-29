@@ -65,3 +65,35 @@ describe("buildSystemPrompt", () => {
     expect(p).toContain("NVDA");
   });
 });
+
+describe("live market snapshot", () => {
+  const market = {
+    asOf: Date.parse("2026-10-29T18:30:00Z"), // 2:30 PM ET
+    indexes: [
+      { label: "S&P 500", symbol: "SPY", price: 598.12, changePct: -0.0123 },
+      { label: "Nasdaq-100", symbol: "QQQ", price: 512.4, changePct: -0.0187 },
+    ],
+    sectors: [
+      { label: "Energy", symbol: "XLE", price: 91.2, changePct: 0.008 },
+      { label: "Technology", symbol: "XLK", price: 240.5, changePct: -0.025 },
+    ],
+  };
+
+  it("gives the real numbers and tells the assistant it HAS live data", () => {
+    const p = buildSystemPrompt({ market });
+    expect(p).toContain("You DO have live market data");
+    expect(p).not.toContain("no live market feed");
+    expect(p).toContain("S&P 500 (SPY): -1.23% today, at $598.12");
+    expect(p).toMatch(/latest at Thu, Oct 29, 2:30 PM ET/);
+  });
+
+  it("lists sectors best to worst, and still forbids inventing a cause", () => {
+    const p = buildSystemPrompt({ market });
+    expect(p.indexOf("Energy (XLE)")).toBeLessThan(p.indexOf("Technology (XLK)"));
+    expect(p).toContain("don't make up a reason");
+  });
+
+  it("falls back to the no-live-data rule without a snapshot", () => {
+    expect(buildSystemPrompt({})).toContain("no live market feed");
+  });
+});

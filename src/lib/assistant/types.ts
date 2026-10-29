@@ -1,6 +1,7 @@
 /** Types for the AI assistant seam. Kept vendor-agnostic like the market layer. */
 import type { ExtractedHoldings } from "@/lib/portfolio/import";
 import type { ImageInput } from "./extract";
+import type { MarketSnapshot } from "@/lib/market/snapshot";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -35,6 +36,8 @@ export interface AssistantContext {
   portfolio?: PortfolioContext;
   article?: ArticleContext;
   marketHeadlines?: string[];
+  /** live index & sector quotes — set by the SERVER only (the route drops any client copy) */
+  market?: MarketSnapshot;
 }
 
 /**

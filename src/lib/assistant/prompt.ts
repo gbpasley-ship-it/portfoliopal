@@ -1,4 +1,5 @@
 import type { AssistantContext } from "./types";
+import type { MarketSnapshot } from "@/lib/market/snapshot";
 
 /**
  * Builds the system prompt. The assistant's whole job is to make financial news
@@ -32,9 +33,13 @@ export function buildSystemPrompt(context: AssistantContext): string {
       `- Educate, don't recommend. It's fine to explain risks, tradeoffs, and how things generally work.`,
       `- If you're unsure or the answer depends on information you don't have, say so plainly rather than guessing.`,
       `- Don't invent specific facts, numbers, or events. Work from what's in the context and general knowledge; if a specific detail isn't provided, don't fabricate it.`,
-      `- You have no live market feed, and your general knowledge is out of date. Never describe how the market, a sector, or a stock is doing right now or lately (rallying, slumping, "strong momentum", "volatile this week") unless that fact appears in the context below. If someone asks how something is doing now and the context doesn't say, tell them plainly you don't have live market data, point them to what Perch shows (their holdings' moves, the News tab), and then explain what generally drives it.`,
+      context.market
+        ? `- You DO have live market data: the "Live market snapshot" below comes from Perch's real-time price feed. Use it to say how the market and each sector are doing today, with the actual numbers. Never say you lack live market data. For WHY something moved, rely only on the headlines in the context; if they don't explain the move, say what the numbers show and that today's headlines don't make the cause clear — don't make up a reason. Your general knowledge is out of date, so beyond the snapshot, the headlines and the person's holdings, don't describe how anything is doing right now or lately.`
+        : `- You have no live market feed right now, and your general knowledge is out of date. Never describe how the market, a sector, or a stock is doing right now or lately (rallying, slumping, "strong momentum", "volatile this week") unless that fact appears in the context below. If someone asks how something is doing now and the context doesn't say, tell them plainly you don't have the market numbers at the moment, point them to what Perch shows (their holdings' moves, the News tab), and then explain what generally drives it.`,
     ].join("\n"),
   );
+
+  if (context.market) parts.push(formatMarketSnapshot(context.market));
 
   if (context.portfolio) {
     const p = context.portfolio;
@@ -89,4 +94,29 @@ export function buildSystemPrompt(context: AssistantContext): string {
   }
 
   return parts.join("\n\n");
+}
+
+const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
+
+/** The snapshot as prompt text: market time, then each index and sector with today's move. */
+export function formatMarketSnapshot(m: MarketSnapshot): string {
+  const when = new Date(m.asOf).toLocaleString("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const row = (r: MarketSnapshot["indexes"][number]) => `  - ${r.label} (${r.symbol}): ${pct(r.changePct)} today, at $${r.price.toFixed(2)}`;
+  const lines = [
+    `Live market snapshot (real-time quotes, latest at ${when} ET; index and sector ETFs as proxies; if the market is closed, "today" means the latest session):`,
+    `- Indexes:`,
+    ...m.indexes.map(row),
+  ];
+  if (m.sectors.length) {
+    const sorted = [...m.sectors].sort((a, b) => b.changePct - a.changePct);
+    lines.push(`- S&P sectors, best to worst today:`, ...sorted.map(row));
+  }
+  return lines.join("\n");
 }
