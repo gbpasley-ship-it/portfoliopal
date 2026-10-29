@@ -459,7 +459,7 @@ export function PortfolioView() {
             </div>
           </div>
           <div className="mt-3">
-            <HoldingsTable positions={positions} nextEarnings={nextEarnings} onRemoveSymbol={removeSymbol} />
+            <HoldingsTable positions={positions} nextEarnings={nextEarnings} summary={hasQuotes ? summary : undefined} onRemoveSymbol={removeSymbol} />
           </div>
 
           <OptionsCard

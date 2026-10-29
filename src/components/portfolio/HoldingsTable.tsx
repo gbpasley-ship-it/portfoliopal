@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { Position } from "@/lib/portfolio/types";
+import type { PortfolioSummary, Position } from "@/lib/portfolio/types";
 import { formatCurrency, formatShares, formatSignedPercent } from "@/lib/format";
 import { fmtPct } from "@/components/analysis/metrics";
 import { Delta } from "@/components/ui/Delta";
@@ -45,10 +45,13 @@ const COLS = "sm:grid-cols-[1.3fr_1fr_0.9fr_1.1fr_1.4fr_1.1fr_0.8fr]";
 export function HoldingsTable({
   positions,
   nextEarnings = {},
+  summary,
   onRemoveSymbol,
 }: {
   positions: Position[];
   nextEarnings?: Record<string, NextEarnings>;
+  /** totals for the footer row (omit for no totals row) */
+  summary?: PortfolioSummary;
   onRemoveSymbol?: (symbol: string) => void;
 }) {
   const router = useRouter();
@@ -155,6 +158,76 @@ export function HoldingsTable({
           );
         })}
       </ul>
+      {summary && positions.length > 0 && <TotalsRow summary={summary} />}
+    </div>
+  );
+}
+
+/**
+ * Footer row: the same totals as the summary strip (priced holdings only —
+ * anything without a price is named, not silently counted as $0).
+ */
+function TotalsRow({ summary: s }: { summary: PortfolioSummary }) {
+  const known = Number.isFinite(s.marketValue);
+  const counted = s.positionsCount - s.unpriced.length;
+  return (
+    <div
+      className={`grid grid-cols-2 items-center gap-2 border-t border-[color:var(--color-border)] bg-[color:var(--color-surface-2)] px-4 py-2.5 sm:gap-3 ${COLS}`}
+      aria-label="Totals"
+    >
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-[color:var(--color-text)]">Total</div>
+        <div className="truncate text-xs text-[color:var(--color-muted)]" title={s.unpriced.length ? `Leaves out ${s.unpriced.join(", ")} (no price)` : undefined}>
+          {counted} holding{counted === 1 ? "" : "s"}
+          {s.unpriced.length ? ` · excl. ${s.unpriced.join(", ")}` : ""}
+        </div>
+      </div>
+
+      {/* Last: no meaningful total */}
+      <div className="hidden sm:block" />
+
+      {/* Day */}
+      <div className="text-right text-[13px] font-semibold">
+        {known ? (
+          <>
+            <Delta pct={s.dayChangePct} />
+            <div className="hidden text-[11px] font-normal sm:block">
+              <Delta value={s.dayChange} />
+            </div>
+          </>
+        ) : (
+          "—"
+        )}
+      </div>
+
+      {/* Value */}
+      <div className="tnum hidden text-right text-[13px] font-semibold text-[color:var(--color-text)] sm:block">
+        {known ? formatCurrency(s.marketValue) : "—"}
+      </div>
+
+      {/* Weight */}
+      <div className="tnum hidden text-xs text-[color:var(--color-muted)] sm:block">{known ? "100%" : "—"}</div>
+
+      {/* P&L */}
+      <div className="hidden text-right text-[13px] font-semibold sm:block">
+        {known ? (
+          <>
+            <Delta value={s.unrealizedPL} />
+            <div className="tnum text-[11px] font-normal text-[color:var(--color-muted)]">{formatSignedPercent(s.unrealizedPLPct)}</div>
+          </>
+        ) : (
+          "—"
+        )}
+      </div>
+
+      {/* Next */}
+      <div className="hidden sm:block" />
+
+      {/* Mobile secondary row */}
+      <div className="col-span-2 flex items-center justify-between text-xs text-[color:var(--color-muted)] sm:hidden">
+        <span className="tnum font-semibold text-[color:var(--color-text)]">{known ? formatCurrency(s.marketValue) : "—"}</span>
+        {known && <Delta value={s.unrealizedPL} pct={s.unrealizedPLPct} className="text-xs" />}
+      </div>
     </div>
   );
 }
