@@ -327,14 +327,15 @@ export function ImportHoldingsDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 grid grid-cols-1 place-items-center bg-black/60 p-4"
       onClick={() => !busy && onClose()}
       role="dialog"
       aria-modal="true"
       aria-label="Import holdings"
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] shadow-2xl animate-in"
+        // min-w-0: on a phone the panel must stay screen-width (the review table scrolls inside it)
+        className="flex max-h-[90vh] w-full min-w-0 max-w-3xl flex-col rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] shadow-2xl animate-in"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[color:var(--color-border)] px-5 py-4">
