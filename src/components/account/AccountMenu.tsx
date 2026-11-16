@@ -104,7 +104,10 @@ export function AccountMenu() {
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-[color:var(--color-faint)]">
               Your account saves your trades and option prices so they follow you to any device. No bank login — Perch never connects to
-              your brokerage.
+              your brokerage.{" "}
+              <a href="/privacy" className="underline hover:text-[color:var(--color-text)]">
+                Privacy
+              </a>
             </p>
           </div>
           <div className="border-t border-[color:var(--color-border)] pt-1">

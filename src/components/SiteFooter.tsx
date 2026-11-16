@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { APP_NAME, NOT_ADVICE } from "@/lib/config";
 import { getProvider } from "@/lib/market";
 
@@ -22,6 +23,11 @@ export function SiteFooter() {
           <span className="font-medium text-[color:var(--color-muted)]">{APP_NAME}.</span> {NOT_ADVICE}
         </p>
         {dataNote && <p className="mt-1 text-[11px] leading-relaxed">{dataNote}</p>}
+        <p className="mt-2 text-[11px]">
+          <Link href="/privacy" className="hover:text-[color:var(--color-text)] hover:underline">
+            Privacy
+          </Link>
+        </p>
       </div>
     </footer>
   );
