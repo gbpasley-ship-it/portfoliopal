@@ -227,7 +227,7 @@ export function AddTradeDialog({
           >
             {side === "buy" ? "Add buy" : "Record sale"}
           </button>
-          <p className="text-center text-[11px] text-[color:var(--color-faint)]">Saved only in this browser. Nothing is sent to a server.</p>
+          <p className="text-center text-[11px] text-[color:var(--color-faint)]">Saved in this browser — and to your Perch account if you&apos;re signed in.</p>
         </div>
       </div>
     </div>

@@ -287,7 +287,7 @@ export function OptionTradeDialog({
             {mode.kind === "open" ? "Add option trade" : mode.kind === "roll" ? "Save roll" : "Save"}
           </button>
           <p className="text-center text-[11px] text-[color:var(--color-faint)]">
-            Premiums are per share (1 contract = {MULTIPLIER} shares). Saved only in this browser.
+            Premiums are per share (1 contract = {MULTIPLIER} shares). Saved in this browser (and your account, if signed in).
           </p>
         </div>
       </div>

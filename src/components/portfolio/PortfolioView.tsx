@@ -34,6 +34,7 @@ import { summarizeRealized } from "@/lib/portfolio/ledger";
 import { ImportHoldingsDialog } from "./ImportHoldingsDialog";
 import { SinceLastVisitDialog } from "./SinceLastVisitDialog";
 import { BackupDialog } from "./BackupDialog";
+import { useCloudSync } from "@/components/account/CloudSyncProvider";
 import { EarningsCard } from "./EarningsCard";
 import { BACKUP_REMINDER_DAYS, needsBackupReminder } from "@/lib/portfolio/backup";
 import {
@@ -85,8 +86,10 @@ export function PortfolioView() {
   const [thisYear] = useState(() => new Date().getFullYear());
   const realizedThisYear = useMemo(() => summarizeRealized(realized, { year: thisYear }).total, [realized, thisYear]);
   const backupMeta = useMemo(() => loadBackupMeta(), [holdings, backupOpen, backupTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const account = useCloudSync();
+  // Signed in = the account already keeps a copy; no need to nag about backups.
   const showBackupReminder =
-    ready && needsBackupReminder({ holdingsCount: holdings.length, ...backupMeta, now });
+    ready && !account.user && needsBackupReminder({ holdingsCount: holdings.length, ...backupMeta, now });
   const snoozeBackup = () => {
     snoozeBackupReminder(now + BACKUP_REMINDER_DAYS * 86_400_000);
     setBackupTick((t) => t + 1);
@@ -434,6 +437,7 @@ export function PortfolioView() {
               <span className="min-w-0 flex-1">
                 Your holdings live only in this browser.{" "}
                 {backupMeta.lastBackupAt ? "They've changed since your last backup." : "Download a backup so clearing browser data can't wipe them."}
+                {account.enabled && " Or sign in to keep them in your account."}
               </span>
               <button onClick={() => setBackupOpen(true)} className="font-semibold text-[color:var(--color-brand-text)] hover:underline">
                 Back up now

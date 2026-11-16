@@ -6,6 +6,7 @@ import { Logo } from "@/components/ui/Logo";
 import { DemoBadge } from "@/components/ui/DemoBadge";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAssistant } from "@/components/assistant/AssistantProvider";
+import { AccountMenu } from "@/components/account/AccountMenu";
 
 const NAV = [
   { href: "/", label: "Portfolio" },
@@ -52,6 +53,7 @@ export function AppHeader() {
           >
             Ask Perch
           </button>
+          <AccountMenu />
         </div>
       </div>
     </header>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Quote } from "@/lib/market/types";
 import type { CompanyProfile } from "@/lib/market/types";
 import type { OptionTrade } from "@/lib/portfolio/types";
@@ -15,7 +15,7 @@ import {
   type OptionsResult,
 } from "@/lib/portfolio/options";
 import { daysBetween, marketDate } from "@/lib/portfolio/earnings";
-import { loadOptionMarks, saveOptionMarks, type OptionMark } from "@/lib/portfolio/storage";
+import { DATA_CHANGED_EVENT, loadOptionMarks, saveOptionMarks, type OptionMark } from "@/lib/portfolio/storage";
 import { formatCurrency, formatRelativeTime } from "@/lib/format";
 import { Delta } from "@/components/ui/Delta";
 import { Disclaimer } from "@/components/ui/Disclaimer";
@@ -49,6 +49,15 @@ export function OptionsCard({
   const [menu, setMenu] = useState<string | null>(null);
   const [today] = useState(() => marketDate(Date.now()));
   const [year] = useState(() => new Date().getFullYear());
+
+  // marks can arrive from cloud sync (or another tab) after mount
+  useEffect(() => {
+    const reload = (e: Event) => {
+      if ((e as CustomEvent<{ source?: string }>).detail?.source === "sync") setMarks(loadOptionMarks());
+    };
+    window.addEventListener(DATA_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, reload);
+  }, []);
 
   const open = (m: OptionDialogMode) => {
     setMenu(null);

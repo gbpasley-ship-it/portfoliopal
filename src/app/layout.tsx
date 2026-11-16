@@ -6,6 +6,8 @@ import { AppHeader } from "@/components/AppHeader";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { SiteFooter } from "@/components/SiteFooter";
 import { AssistantProvider } from "@/components/assistant/AssistantProvider";
+import { CloudSyncProvider } from "@/components/account/CloudSyncProvider";
+import { AccountNotice } from "@/components/account/AccountMenu";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
 
 const plexSans = IBM_Plex_Sans({ variable: "--font-plex-sans", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
@@ -28,11 +30,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-[color:var(--color-bg)] text-[color:var(--color-text)]">
-        <AssistantProvider>
-          <AppHeader />
-          <main className="flex-1 w-full">{children}</main>
-          <SiteFooter />
-        </AssistantProvider>
+        <CloudSyncProvider>
+          <AssistantProvider>
+            <AppHeader />
+            <AccountNotice />
+            <main className="flex-1 w-full">{children}</main>
+            <SiteFooter />
+          </AssistantProvider>
+        </CloudSyncProvider>
       </body>
     </html>
   );

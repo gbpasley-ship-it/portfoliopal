@@ -123,8 +123,9 @@ export function BackupDialog({
           </button>
         </div>
         <p className="text-xs leading-relaxed text-[color:var(--color-muted)]">
-          Your holdings are stored only in this browser. Clearing browser data, or switching browsers or devices, would
-          lose them — a backup file is your copy. Files are created and read right here; nothing is uploaded.
+          Your holdings are stored in this browser. Unless you&apos;re signed in (which also saves them to your account),
+          clearing browser data or switching devices would lose them — a backup file is your copy. Files are created and
+          read right here; nothing is uploaded.
         </p>
 
         <section className="mt-4">

@@ -5,12 +5,25 @@ import type { VisitSnapshot } from "./since-last";
 import { cleanTrade, isValidHolding, isValidTrade } from "./backup";
 import { holdingsToTrades } from "./ledger";
 import { parseChartCache, type ChartCache } from "../chart-cache";
+import type { CloudPortfolio } from "../sync/payload";
+import type { SyncMemo } from "../sync/decide";
 
 /**
- * Manual-entry v1: holdings live in the browser (localStorage), not on a
- * server. This is the honest privacy story — nothing about your positions
- * leaves your machine — and it sidesteps account-linking cost/compliance.
+ * The portfolio lives in the browser (localStorage). If the user signs in
+ * with Google, CloudSyncProvider ALSO keeps a copy in their account — but this
+ * browser copy is always what the app reads, so Perch works the same signed
+ * out, offline, or with accounts turned off.
  */
+
+/** Fired (async) whenever the stored portfolio changes, so every view reloads. */
+export const DATA_CHANGED_EVENT = "perch:data-changed";
+export type DataChangeSource = "local" | "sync";
+
+function notifyDataChanged(source: DataChangeSource): void {
+  if (typeof window === "undefined") return;
+  // async: saves happen inside React state updaters; listeners setState too
+  setTimeout(() => window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT, { detail: { source } })), 0);
+}
 const STORAGE_KEY = "perch.holdings.v1";
 
 export function newId(): string {
@@ -152,7 +165,7 @@ export function loadTrades(): { trades: Trade[]; migrated: boolean } {
   }
 }
 
-export function saveTrades(trades: Trade[]): void {
+export function saveTrades(trades: Trade[], source: DataChangeSource = "local"): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(TRADES_KEY, JSON.stringify(trades));
@@ -160,6 +173,7 @@ export function saveTrades(trades: Trade[]): void {
   } catch {
     // storage full / unavailable — non-fatal
   }
+  notifyDataChanged(source);
 }
 
 export function hasStoredPortfolio(): boolean {
@@ -191,13 +205,14 @@ export function loadOptionMarks(): Record<string, OptionMark> {
   }
 }
 
-export function saveOptionMarks(marks: Record<string, OptionMark>): void {
+export function saveOptionMarks(marks: Record<string, OptionMark>, source: DataChangeSource = "local"): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(MARKS_KEY, JSON.stringify(marks));
   } catch {
     // non-fatal
   }
+  notifyDataChanged(source);
 }
 
 /**
@@ -238,4 +253,53 @@ export function clearChartCache(): void {
   try {
     window.localStorage.removeItem(CHART_CACHE_KEY);
   } catch {}
+}
+
+/**
+ * Cloud sync bookkeeping (see lib/sync/decide.ts): which account this browser
+ * last synced with, at what server version and content hash.
+ */
+const SYNC_KEY = "perch.sync.v1";
+
+export function loadSyncMemo(): SyncMemo | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const m = JSON.parse(window.localStorage.getItem(SYNC_KEY) ?? "null") as SyncMemo | null;
+    return m && typeof m.userId === "string" && Number.isInteger(m.version) && typeof m.hash === "string" ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSyncMemo(memo: SyncMemo | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (memo) window.localStorage.setItem(SYNC_KEY, JSON.stringify(memo));
+    else window.localStorage.removeItem(SYNC_KEY);
+  } catch {
+    // non-fatal
+  }
+}
+
+/** This browser's portfolio in sync form (ledger + option marks). */
+export function loadDevicePortfolio(): CloudPortfolio {
+  return { trades: loadTrades().trades, optionMarks: loadOptionMarks() };
+}
+
+/** Replace this browser's portfolio with the account's copy. */
+export function applyCloudPortfolio(p: CloudPortfolio): void {
+  saveTrades(p.trades, "sync");
+  saveOptionMarks(p.optionMarks, "sync");
+}
+
+/** "Sign out and remove from this device": wipe everything portfolio-related here. */
+export function clearDevicePortfolio(): void {
+  if (typeof window === "undefined") return;
+  try {
+    for (const k of [TRADES_KEY, STORAGE_KEY, MARKS_KEY, CHANGED_KEY, BACKUP_KEY, SNOOZE_KEY, VISIT_KEY, SYNC_KEY]) window.localStorage.removeItem(k);
+  } catch {
+    // non-fatal
+  }
+  clearChartCache();
+  notifyDataChanged("sync");
 }

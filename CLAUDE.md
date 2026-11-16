@@ -2,8 +2,8 @@
 
 Perch is a portfolio tracker: enter your holdings, see performance across every
 timeframe, get the news that moves each position, and a plain-English read on
-what to look at. Manual entry, data stays in the browser, honest about what it
-shows. Built to avoid the failure modes documented in
+what to look at. Manual entry, data stays in the browser (optional Google
+sign-in syncs it to the user's account), honest about what it shows. Built to avoid the failure modes documented in
 `Claude outputs/portfolio-tracker-research.md` — read that before big decisions.
 
 ## Commands
@@ -58,10 +58,17 @@ src/lib/portfolio/      Pure portfolio math (cost basis, P&L, weights, series)
   since-last.ts         "Since you last checked" comparison + plain-English summary
   storage.ts            localStorage persistence (client only)
 src/lib/insights/       InsightEngine interface + RuleBasedInsightEngine
+src/lib/sync/           Cloud sync (pure, tested): payload validation + hash (payload.ts),
+                        upload/download/conflict decision (decide.ts)
+src/lib/auth/           Google sign-in (OIDC + PKCE, google.ts), signed-cookie sessions
+                        (session.ts), env + origin checks (env.ts). server-only.
+src/lib/db/accounts.ts  Postgres: perch_users + perch_portfolios (one JSON row/user,
+                        versioned for optimistic concurrency). server-only.
 src/lib/news/match.ts   Which companies a story names (ticker/name) → company-news
                         filter, duplicate merging, "Your holdings in this story" tags
 src/app/api/            Route handlers — the only client-reachable data access
 src/components/         UI (Robinhood-style dark theme)
+src/components/account/ CloudSyncProvider (sync engine), AccountMenu, SyncConflictDialog
 src/hooks/              usePortfolio (holdings), useJson (fetch)
 ```
 
@@ -90,8 +97,17 @@ src/hooks/              usePortfolio (holdings), useJson (fetch)
   breakeven and max P&L are at expiration. `computeBook` runs options first and
   feeds assignment/exercise stock trades into the stock ledger in place.
   Never suggest rolls, strikes or sizes — show computed facts only.
-- **Holdings stay in the browser.** No server persistence, no account linking in
-  v1. If that changes, update onboarding copy about what's stored.
+- **Holdings live in the browser; accounts are optional.** The app always reads
+  the browser copy. Signing in with Google (`GOOGLE_CLIENT_ID`/`_SECRET`,
+  `AUTH_SECRET`, `DATABASE_URL` — all four or accounts are off and the Sign in
+  button is hidden) ALSO keeps a copy in the user's account: `CloudSyncProvider`
+  reconciles on sign-in/focus via `decideSync` and saves every local change
+  (debounced PUT with `baseVersion`; 409 → re-check). If both sides changed it
+  asks (`SyncConflictDialog`) — never silently overwrite. Only trades + option
+  marks sync (`CloudPortfolio`); invalid payloads are rejected whole. Scope is
+  `openid email profile` only. Users can sign out (keep or clear this device)
+  and delete their account. Still no brokerage/bank linking. Storage writes fire
+  `DATA_CHANGED_EVENT` so every view reloads. Keep privacy copy accurate.
 - **Analytics are a labeled hypothetical.** Ratios use the past year of daily
   prices for TODAY's holdings ("as if held all year"), a fixed 4% risk-free rate
   (`RISK_FREE_RATE`), SPY as benchmark; annualization uses the measured

@@ -1,6 +1,7 @@
 "use client";
 
 import { Logo } from "@/components/ui/Logo";
+import { useCloudSync } from "@/components/account/CloudSyncProvider";
 
 export function EmptyState({
   onAdd,
@@ -13,6 +14,7 @@ export function EmptyState({
   onRestore: () => void;
   onLoadSample: () => void;
 }) {
+  const accountsOn = useCloudSync().enabled === true;
   return (
     <div className="mx-auto max-w-lg rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-8 text-center animate-in">
       <div className="mb-4 flex justify-center">
@@ -47,8 +49,11 @@ export function EmptyState({
         Moving from another browser or device? Restore a backup
       </button>
       <p className="mt-5 text-[11px] leading-relaxed text-[color:var(--color-faint)]">
-        Your holdings are stored only in this browser. No account, no linking. (Screenshot import
-        sends the image to our AI to read it; it isn&apos;t stored.)
+        Your holdings are stored in this browser.{" "}
+        {accountsOn
+          ? "Sign in with Google (optional) to also save them to your account and use them on any device."
+          : "No account needed."}{" "}
+        No bank or brokerage linking. (Screenshot import sends the image to our AI to read it; it isn&apos;t stored.)
       </p>
     </div>
   );

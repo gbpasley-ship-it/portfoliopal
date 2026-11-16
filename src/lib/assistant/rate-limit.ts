@@ -9,9 +9,9 @@ const MAX_IN_WINDOW = 20;
 
 const hits = new Map<string, number[]>();
 
-export function allowRequest(key: string, now: number = Date.now()): boolean {
+export function allowRequest(key: string, now: number = Date.now(), max: number = MAX_IN_WINDOW): boolean {
   const recent = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= MAX_IN_WINDOW) {
+  if (recent.length >= max) {
     hits.set(key, recent);
     return false;
   }

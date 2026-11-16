@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { clearChartCache, hasStoredPortfolio, loadTrades, newId, saveTrades } from "@/lib/portfolio/storage";
+import { DATA_CHANGED_EVENT, clearChartCache, hasStoredPortfolio, loadTrades, newId, saveTrades } from "@/lib/portfolio/storage";
 import { sampleTrades } from "@/lib/portfolio/sample";
 import { computeBook, holdingsToTrades, type LedgerIssue } from "@/lib/portfolio/ledger";
 import type { OptionsResult } from "@/lib/portfolio/options";
@@ -49,11 +49,24 @@ export function usePortfolio(): PortfolioApi {
   const [migrated, setMigrated] = useState(false);
 
   useEffect(() => {
-    const loaded = loadTrades();
-    setTrades(loaded.trades);
-    setMigrated(loaded.migrated);
-    setSeeded(hasStoredPortfolio());
+    const load = () => {
+      const loaded = loadTrades();
+      setTrades(loaded.trades);
+      setMigrated(loaded.migrated);
+      setSeeded(hasStoredPortfolio());
+    };
+    load();
     setReady(true);
+    // Other views, other tabs, and cloud sync can change the stored portfolio.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key.startsWith("perch.trades") || e.key.startsWith("perch.holdings")) load();
+    };
+    window.addEventListener(DATA_CHANGED_EVENT, load);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(DATA_CHANGED_EVENT, load);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   const ledger = useMemo(() => computeBook(trades), [trades]);

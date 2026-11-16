@@ -9,10 +9,10 @@ export function SiteFooter() {
   let dataNote: string | null = null;
   if (!pricesLive) {
     dataNote =
-      "Demo mode: prices and news are simulated sample data, not the live market. Your holdings are stored only in this browser, never on our server.";
+      "Demo mode: prices and news are simulated sample data, not the live market. Your holdings are stored in this browser, and in your Perch account only if you sign in.";
   } else if (!newsLive) {
     dataNote =
-      "Prices are live from Twelve Data. News is still simulated sample data. Your holdings are stored only in this browser.";
+      "Prices are live from Twelve Data. News is still simulated sample data. Your holdings are stored in this browser, and in your Perch account only if you sign in.";
   }
 
   return (
