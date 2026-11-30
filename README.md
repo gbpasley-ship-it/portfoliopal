@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/presentation/perch-logo-mark.svg" width="72" alt="Perch logo"></p>
 
 <h1 align="center">Perch</h1>
-<p align="center"><b>See your portfolio clearly.</b><br>ENTR 5000 final project</p>
+<p align="center"><b>See your portfolio clearly.</b><br>ENTR 5000 final project · Grant Pasley</p>
 
 <p align="center">
   <a href="https://perch-production-87ae.up.railway.app">Try the live app</a> ·
